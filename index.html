@@ -1,0 +1,2736 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Travel Timeline — 9:16 Video Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            studio: {
+              bg: '#090b10',
+              panel: '#10141d',
+              card: '#161b26',
+              border: '#232a3b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #090b10;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #090b10; }
+    ::-webkit-scrollbar-thumb { background: #262f42; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4761; }
+
+    /* Range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: #232a3b;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 9999px;
+      background: #22d3ee;
+      margin-top: -5px;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
+      border: 2px solid #ffffff;
+    }
+
+    /* 9:16 Stage container */
+    .stage-wrapper {
+      aspect-ratio: 9 / 16;
+      height: min(calc(100vh - 104px), 860px);
+      max-width: 100%;
+    }
+    @media (max-width: 1023px) {
+      .stage-wrapper {
+        height: auto;
+        width: min(100%, 420px);
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-studio-bg text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Main Studio Layout -->
+  <div class="flex flex-col lg:flex-row min-h-screen lg:h-screen lg:overflow-hidden">
+
+    <!-- LEFT SIDEBAR: Upload, Validation & Gated Studio Controls -->
+    <aside class="w-full lg:w-[370px] lg:min-w-[370px] bg-studio-panel border-b lg:border-b-0 lg:border-r border-studio-border flex flex-col lg:h-screen">
+
+      <!-- Studio Header -->
+      <div class="p-4 border-b border-studio-border flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee] shrink-0"></span>
+            <h1 class="text-sm font-extrabold tracking-wider uppercase text-white truncate">Travel Timeline Studio</h1>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5 truncate">9:16 (1080×1920) Dark-Satellite Reel Engine</p>
+        </div>
+        <button id="btnToggleExportGuide" title="How to export Google Maps Timeline JSON" class="shrink-0 text-[10px] font-bold px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition flex items-center gap-1">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>How to Export?</span>
+        </button>
+      </div>
+
+      <!-- Scrollable Controls Body -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- 1. Drag & Drop / Native File Picker Upload Zone -->
+        <div class="space-y-2">
+          <label id="dropZone" class="relative overflow-hidden block group rounded-xl border-2 border-dashed border-slate-700 hover:border-cyan-400/80 bg-studio-card/70 hover:bg-studio-card transition-all p-4 text-center cursor-pointer">
+            <input id="fileInput" type="file" accept=".json,application/json,text/plain" class="file-upload-input absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" />
+            <div class="flex flex-col items-center gap-1.5 pointer-events-none relative z-10">
+              <div class="w-10 h-10 rounded-full bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center mb-0.5 group-hover:scale-105 transition-transform">
+                <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+              </div>
+              <div class="text-xs font-bold text-white">Upload Google Maps Timeline JSON</div>
+              <div class="text-[11px] text-slate-400">Drop or click to pick <span class="text-cyan-300">Timeline.json</span>, <span class="text-cyan-300">location-history.json</span>, or <span class="text-cyan-300">Records.json</span></div>
+              <div class="text-[10px] text-slate-500 mt-0.5">100% local in your browser • Never uploaded to any server</div>
+            </div>
+          </label>
+          <button id="btnOpenPasteSidebar" type="button" class="w-full py-1.5 px-3 rounded-lg bg-studio-card hover:bg-slate-800 border border-studio-border text-[11px] font-semibold text-slate-300 hover:text-cyan-300 transition flex items-center justify-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            <span>Or Paste JSON Directly</span>
+          </button>
+        </div>
+
+        <!-- Parsing / Loading Indicator -->
+        <div id="loadingBanner" class="hidden rounded-xl bg-cyan-950/40 border border-cyan-500/40 p-3 text-xs">
+          <div class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 text-cyan-400 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+            <div class="min-w-0">
+              <div id="loadingTitle" class="font-bold text-cyan-200 truncate">Reading Timeline JSON...</div>
+              <div id="loadingSub" class="text-[11px] text-slate-300">Validating structure and extracting GPS routes</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Comprehensive Error Alert Box -->
+        <div id="errorBanner" class="hidden rounded-xl bg-red-950/50 border border-red-500/50 p-3.5 text-xs space-y-2 shadow-lg">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2">
+              <svg class="w-4 h-4 text-red-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <div>
+                <div id="errorTitle" class="font-bold text-red-200">Invalid Timeline File</div>
+                <p id="errorReason" class="text-[11px] text-red-100/90 mt-0.5 leading-relaxed"></p>
+                <p id="errorTip" class="text-[11px] text-slate-300 mt-1.5 leading-relaxed"></p>
+              </div>
+            </div>
+            <button id="btnDismissError" title="Dismiss error" class="p-1 rounded-md hover:bg-red-900/60 text-red-300 hover:text-white transition shrink-0">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div id="errorActionWrap" class="hidden pt-1">
+            <button id="btnErrorDisableGlitch" class="w-full py-1.5 px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-semibold text-[11px] transition">
+              Disable Glitch Filter &amp; Retry
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive iOS & Android Export Guide (Shown on empty state & toggleable anytime) -->
+        <div id="exportGuideCard" class="rounded-xl bg-studio-card border border-studio-border p-3.5 space-y-3 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-cyan-300 font-bold uppercase tracking-wider text-[10px]">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              How to Export Your Timeline JSON
+            </div>
+            <button id="btnCloseExportGuide" title="Close guide" class="hidden p-1 rounded-md hover:bg-slate-800 text-slate-400 hover:text-white transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- iOS / Android Platform Tabs -->
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-studio-bg border border-slate-800">
+            <button id="tabGuideIOS" class="py-1.5 px-2 rounded-md text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition flex items-center justify-center gap-1.5">
+              <span>iOS (iPhone)</span>
+            </button>
+            <button id="tabGuideAndroid" class="py-1.5 px-2 rounded-md text-[11px] font-bold text-slate-400 hover:text-white border border-transparent transition flex items-center justify-center gap-1.5">
+              <span>Android</span>
+            </button>
+          </div>
+
+          <!-- iOS Steps -->
+          <ol id="guideStepsIOS" class="space-y-1.5 text-[11px] text-slate-300 list-decimal list-inside leading-relaxed">
+            <li>Open the <span class="text-white font-semibold">Google Maps</span> app on your iPhone.</li>
+            <li>Tap your <span class="text-white font-semibold">profile picture</span> (top right) → <span class="text-cyan-200">Settings</span>.</li>
+            <li>Tap <span class="text-cyan-200">Personal content</span> (or <span class="text-cyan-200">Location &amp; Privacy</span>).</li>
+            <li>Scroll to <span class="text-white font-semibold">Location settings</span> and tap <span class="text-cyan-200">Export Timeline data</span>.</li>
+            <li>Tap <span class="text-white font-semibold">Continue</span>, choose <span class="text-cyan-200">Save to Files</span>, and save <span class="font-mono text-cyan-300">location-history.json</span>.</li>
+            <li>Upload or AirDrop that <span class="font-mono text-cyan-300">.json</span> file here.</li>
+          </ol>
+
+          <!-- Android Steps -->
+          <ol id="guideStepsAndroid" class="hidden space-y-1.5 text-[11px] text-slate-300 list-decimal list-inside leading-relaxed">
+            <li>Open your phone's <span class="text-white font-semibold">Settings</span> app (or in Google Maps: Profile → <span class="text-cyan-200">Your Timeline</span> → <span class="font-mono">⋮</span> → <span class="text-cyan-200">Location &amp; privacy settings</span>).</li>
+            <li>Go to <span class="text-cyan-200">Location</span> → <span class="text-cyan-200">Location services</span> → <span class="text-cyan-200">Timeline</span>.</li>
+            <li>Tap <span class="text-cyan-200">Export Timeline data</span>.</li>
+            <li>Tap <span class="text-white font-semibold">Continue</span> and choose a folder to save <span class="font-mono text-cyan-300">Timeline.json</span>.</li>
+            <li>Upload that <span class="font-mono text-cyan-300">.json</span> file here (or transfer it to your computer first).</li>
+          </ol>
+
+          <!-- On-Device Privacy Note -->
+          <div class="rounded-lg bg-studio-bg/90 border border-slate-800 p-2 text-[10px] text-slate-400 leading-relaxed">
+            <span class="text-cyan-300 font-semibold">Note:</span> Google Maps now stores Timeline locally on your phone (not in desktop Google Takeout). Your file is processed <span class="text-slate-200 font-semibold">100% locally in your browser</span> and never uploaded.
+          </div>
+        </div>
+
+        <!-- ================================================================ -->
+        <!-- GATED STUDIO CONTROLS (Revealed only after valid JSON is loaded) -->
+        <!-- ================================================================ -->
+        <div id="studioControls" class="hidden space-y-4">
+
+          <!-- Active File Badge + Swap / Clear -->
+          <div class="rounded-xl bg-cyan-950/35 border border-cyan-500/30 p-3 text-xs">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                  <div id="datasetTitle" class="font-bold text-cyan-200 truncate">Timeline.json</div>
+                </div>
+                <div id="datasetMeta" class="text-[11px] text-slate-300 mt-0.5">0 trips loaded</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <label id="btnSwapFile" title="Load Different JSON" class="relative overflow-hidden cursor-pointer text-[10px] font-semibold px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition inline-flex items-center">
+                  <span>Swap</span>
+                  <input type="file" accept=".json,application/json,text/plain" class="file-upload-input absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" />
+                </label>
+                <button id="btnClearData" type="button" title="Clear &amp; Reset" class="text-[10px] font-semibold px-2 py-1 rounded bg-slate-800 hover:bg-red-900/60 text-slate-300 hover:text-red-200 border border-slate-700 transition">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Prominent Year Navigator (Defaults to Latest Year + Prev/Next Arrows) -->
+          <div class="bg-studio-card border border-studio-border rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Timeline Year</span>
+              <span id="yearNavStats" class="text-[10px] font-mono text-cyan-300 font-semibold">0 trips • 0 km</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btnPrevYear" title="Previous Year" class="px-2.5 py-1.5 rounded-lg bg-studio-bg hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed text-cyan-300 border border-slate-700 font-bold text-xs transition shrink-0">◀</button>
+              <select id="yearSelect" class="flex-1 min-w-0 bg-studio-bg border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-white text-center focus:outline-none focus:border-cyan-400"></select>
+              <button id="btnNextYear" title="Next Year" class="px-2.5 py-1.5 rounded-lg bg-studio-bg hover:bg-slate-800 disabled:opacity-35 disabled:cursor-not-allowed text-cyan-300 border border-slate-700 font-bold text-xs transition shrink-0">▶</button>
+            </div>
+          </div>
+
+          <!-- Reel Duration Selector -->
+          <div class="bg-studio-card border border-studio-border rounded-xl p-2.5 flex items-center justify-between gap-3">
+            <label for="durationSelect" class="text-[11px] font-semibold text-slate-300 shrink-0">Reel Duration</label>
+            <select id="durationSelect" class="bg-studio-bg border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-white focus:outline-none focus:border-cyan-400">
+              <option value="25">25 seconds</option>
+              <option value="35" selected>35 seconds</option>
+              <option value="45">45 seconds</option>
+              <option value="60">60 seconds</option>
+            </select>
+          </div>
+
+          <!-- Map Style & Filter Toggles -->
+          <div class="bg-studio-card border border-studio-border rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-slate-300">Map Renderer</span>
+              <div class="inline-flex rounded-lg bg-studio-bg p-0.5 border border-slate-700">
+                <button id="btnModeSat" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-cyan-500/20 text-cyan-300 transition">Satellite</button>
+                <button id="btnModeVec" class="px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-400 hover:text-white transition">Vector Dark</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-1 border-t border-slate-800/80">
+              <div>
+                <div class="text-[11px] font-semibold text-slate-300">GPS Glitch / Teleport Filter</div>
+                <div class="text-[10px] text-slate-500">Removes &gt;1,000 km/h spikes &amp; &lt;150m noise</div>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input id="toggleGlitch" type="checkbox" checked class="sr-only peer" />
+                <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
+              </label>
+            </div>
+
+            <div class="pt-1 border-t border-slate-800/80">
+              <label for="handleInput" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Optional Handle (Blank by default)</label>
+              <input id="handleInput" type="text" placeholder="e.g. @yourhandle" class="w-full bg-studio-bg border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            </div>
+          </div>
+
+          <!-- Playback Controls, Scrubber & Speed -->
+          <div class="bg-studio-card border border-studio-border rounded-xl p-3 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Playback &amp; Speed</span>
+              <div class="text-[11px] font-mono font-semibold text-slate-300">
+                <span id="timeCurrent">00:00</span> <span class="text-slate-500">/</span> <span id="timeTotal">00:35</span>
+                <span id="timeSpeedTag" class="ml-1 text-cyan-300">@ 1.00x</span>
+              </div>
+            </div>
+
+            <!-- Transport Row -->
+            <div class="flex items-center justify-between gap-1">
+              <button id="btnPrevChapter" title="Previous Chapter" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+              </button>
+              <button id="btnStepBack" title="Step Back -2s (Left Arrow)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold transition">-2s</button>
+              <button id="btnPlayPause" title="Play / Pause (Space)" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition shadow-[0_0_15px_rgba(34,211,238,0.3)]">
+                <svg id="iconPlay" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="iconPause" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                <span id="playPauseLabel">Pause</span>
+              </button>
+              <button id="btnStepFwd" title="Step Forward +2s (Right Arrow)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold transition">+2s</button>
+              <button id="btnNextChapter" title="Next Chapter" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              </button>
+              <button id="btnRestart" title="Restart from 0.0s" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- Scrubber + Chapter Tick Marks -->
+            <div class="relative pt-1">
+              <input id="scrubber" type="range" min="0" max="1000" value="0" class="w-full relative z-10" />
+              <div id="scrubberTicks" class="relative w-full h-2 -mt-1 pointer-events-none"></div>
+            </div>
+
+            <!-- Speed Control Section -->
+            <div class="pt-2 border-t border-slate-800/80 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Speed</span>
+                  <span id="speedModeBadge" class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">Normal</span>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button id="btnSlower" title="Slow Down (- or [)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-[10px] font-bold transition">- Slower</button>
+                  <button id="speedValueBadge" title="Click to reset to 1.00x (0)" class="px-2 py-0.5 rounded bg-cyan-950/70 border border-cyan-500/40 text-cyan-200 font-mono text-[11px] font-bold min-w-[52px] text-center hover:bg-cyan-900/60 transition">1.00x</button>
+                  <button id="btnFaster" title="Fast Forward (+ or ])" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-[10px] font-bold transition">+ Faster</button>
+                </div>
+              </div>
+
+              <!-- Continuous Speed Slider (0.25x - 4.00x) -->
+              <input id="speedSlider" type="range" min="0.25" max="4.0" step="0.05" value="1.0" class="w-full" />
+
+              <!-- Quick Speed Preset Pills -->
+              <div id="speedPresets" class="grid grid-cols-4 gap-1">
+                <button data-speed="0.25" class="speed-pill py-1 rounded-md text-[10px] font-bold border border-slate-700 bg-studio-bg text-amber-300 hover:bg-slate-800 transition">0.25x</button>
+                <button data-speed="0.5" class="speed-pill py-1 rounded-md text-[10px] font-bold border border-slate-700 bg-studio-bg text-amber-300 hover:bg-slate-800 transition">0.5x</button>
+                <button data-speed="0.75" class="speed-pill py-1 rounded-md text-[10px] font-bold border border-slate-700 bg-studio-bg text-amber-200 hover:bg-slate-800 transition">0.75x</button>
+                <button data-speed="1" class="speed-pill py-1 rounded-md text-[10px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200 transition">1x</button>
+                <button data-speed="1.5" class="speed-pill py-1 rounded-md text-[10px] font-bold border border-slate-700 bg-studio-bg text-emerald-200 hover:bg-slate-800 transition">1.5x</button>
+                <button data-speed="2" class="speed-pill py-1 rounded-md text-[10px] font-bold border border-slate-700 bg-studio-bg text-emerald-300 hover:bg-slate-800 transition">2x</button>
+                <button data-speed="3" class="speed-pill py-1 rounded-md text-[10px] font-bold border border-slate-700 bg-studio-bg text-emerald-300 hover:bg-slate-800 transition">3x</button>
+                <button data-speed="4" class="speed-pill py-1 rounded-md text-[10px] font-bold border border-slate-700 bg-studio-bg text-emerald-400 hover:bg-slate-800 transition">4x</button>
+              </div>
+              <div class="text-[9px] text-slate-500 text-center">Shortcuts: Space (Play) • ←/→ (±2s) • [/] (Speed) • 0 (1x)</div>
+            </div>
+          </div>
+
+          <!-- 1-Click Export 9:16 Video -->
+          <div class="bg-gradient-to-br from-cyan-950/60 to-indigo-950/60 border border-cyan-500/40 rounded-xl p-3 space-y-2">
+            <button id="btnExport" class="w-full py-2.5 px-4 rounded-lg bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-400 hover:brightness-110 text-slate-950 font-extrabold text-xs tracking-wide uppercase flex items-center justify-center gap-2 shadow-lg transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span id="exportBtnText">Export 9:16 Video (MP4)</span>
+            </button>
+
+            <!-- Live Export Progress -->
+            <div id="exportProgressWrap" class="hidden space-y-1.5 pt-1">
+              <div class="flex items-center justify-between text-[11px]">
+                <span id="exportStatusText" class="text-cyan-300 font-semibold truncate">Recording...</span>
+                <span id="exportPct" class="font-mono font-bold text-white">0%</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="exportBar" class="h-full bg-gradient-to-r from-cyan-400 to-indigo-400 transition-all duration-100" style="width: 0%"></div>
+              </div>
+            </div>
+            <div id="exportHint" class="text-[10px] text-slate-400 text-center">Pure 1080×1920 @ 30fps • 8 Mbps</div>
+          </div>
+
+          <!-- Summary Stats & Chapters List -->
+          <div class="bg-studio-card border border-studio-border rounded-xl p-3 space-y-2.5">
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-studio-bg rounded-lg p-2 border border-slate-800">
+                <div id="statKm" class="text-xs font-extrabold text-white">0 km</div>
+                <div class="text-[9px] uppercase tracking-wider text-slate-400">Distance</div>
+              </div>
+              <div class="bg-studio-bg rounded-lg p-2 border border-slate-800">
+                <div id="statTrips" class="text-xs font-extrabold text-cyan-300">0</div>
+                <div class="text-[9px] uppercase tracking-wider text-slate-400">Trips</div>
+              </div>
+              <div class="bg-studio-bg rounded-lg p-2 border border-slate-800">
+                <div id="statFlights" class="text-xs font-extrabold text-amber-300">0</div>
+                <div class="text-[9px] uppercase tracking-wider text-slate-400">Flights</div>
+              </div>
+            </div>
+
+            <div class="pt-1 border-t border-slate-800">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Chapters (Click to Jump)</div>
+              <div id="chapterList" class="space-y-1 max-h-44 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT STAGE: Centered 9:16 Preview Canvas + Gated Quick Transport Bar -->
+    <main class="flex-1 flex flex-col items-center justify-center gap-3 p-4 bg-[radial-gradient(ellipse_at_center,_#121826_0%,_#090b10_75%)] relative overflow-hidden">
+      <div class="stage-wrapper relative rounded-2xl overflow-hidden shadow-[0_25px_80px_rgba(0,0,0,0.85)] ring-1 ring-white/15 bg-black">
+        <!-- True 1080x1920 Native Canvas -->
+        <canvas id="reelCanvas" width="1080" height="1920" class="w-full h-full block relative z-0"></canvas>
+
+        <!-- Empty / Onboarding Stage Overlay (Visible until valid JSON is loaded) -->
+        <div id="stageEmptyOverlay" class="absolute inset-0 z-20 pointer-events-auto flex flex-col items-center justify-center p-6 text-center bg-slate-950/60 backdrop-blur-[2px]">
+          <div class="w-16 h-16 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center mb-4 shadow-[0_0_30px_rgba(34,211,238,0.2)]">
+            <svg class="w-8 h-8 text-cyan-300" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+            </svg>
+          </div>
+          <h2 class="text-lg font-extrabold text-white tracking-tight">Upload your Google Maps Timeline JSON to begin</h2>
+          <p class="text-xs text-slate-300 mt-2 max-w-[260px] leading-relaxed">
+            Your trips, flights, and chapters will animate chronologically in 9:16 vertical HD ready for export.
+          </p>
+          <label id="btnStageSelectFile" class="relative overflow-hidden cursor-pointer mt-5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-400 hover:brightness-110 text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow-[0_0_25px_rgba(34,211,238,0.35)] transition inline-flex items-center gap-2">
+            <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span class="pointer-events-none">Select Timeline JSON File</span>
+            <input type="file" accept=".json,application/json,text/plain" class="file-upload-input absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" />
+          </label>
+          <button id="btnOpenPasteStage" type="button" class="mt-2.5 px-4 py-1.5 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-cyan-300 text-[11px] font-semibold transition">
+            Or Paste JSON Directly
+          </button>
+          <span class="mt-3 text-[10px] text-slate-400">Supports Timeline.json • location-history.json • Records.json</span>
+        </div>
+
+        <!-- Recording Indicator Pill (only visible while exporting) -->
+        <div id="recIndicator" class="hidden absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-600/90 text-white text-[10px] font-bold tracking-wider uppercase shadow-lg">
+          <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+          REC 1080×1920
+        </div>
+      </div>
+
+      <!-- Quick-Access Transport & Speed Bar below 9:16 preview (Hidden until data is loaded) -->
+      <div id="stageTransportBar" class="hidden flex flex-wrap items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-studio-panel/90 backdrop-blur border border-studio-border shadow-xl">
+        <!-- Compact Year Switcher -->
+        <button id="stagePrevYear" title="Previous Year" class="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed text-cyan-300 text-[11px] font-bold transition">◀</button>
+        <span id="stageYearLabel" class="px-1.5 text-[11px] font-extrabold text-white font-mono min-w-[42px] text-center">2026</span>
+        <button id="stageNextYear" title="Next Year" class="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed text-cyan-300 text-[11px] font-bold transition">▶</button>
+        <div class="w-px h-4 bg-slate-700 mx-0.5"></div>
+        <button id="stagePrevCh" title="Previous Chapter" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button id="stageStepBack" title="Step Back -2s" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white text-[11px] font-bold transition">-2s</button>
+        <button id="stagePlayPause" title="Play / Pause (Space)" class="p-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition">
+          <svg id="stageIconPlay" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="stageIconPause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+        <button id="stageStepFwd" title="Step Forward +2s" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white text-[11px] font-bold transition">+2s</button>
+        <button id="stageNextCh" title="Next Chapter" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+        <div class="w-px h-4 bg-slate-700 mx-1"></div>
+        <button id="stageSlower" title="Slow Down" class="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-amber-300 text-[11px] font-bold transition">− Slow</button>
+        <button id="stageSpeedBadge" title="Click to reset to 1.00x" class="px-2 py-1 rounded-lg bg-cyan-950/70 border border-cyan-500/40 text-cyan-200 font-mono text-[11px] font-bold min-w-[50px] text-center hover:bg-cyan-900/60 transition">1.00x</button>
+        <button id="stageFaster" title="Fast Forward" class="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-emerald-300 text-[11px] font-bold transition">+ Fast</button>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- Lightweight Paste JSON Modal Fallback -->
+  <div id="pasteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl bg-studio-panel border border-studio-border shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-studio-border flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-white">Paste Google Maps Timeline JSON</h3>
+          <p class="text-[11px] text-slate-400">Paste raw JSON contents from Timeline.json, location-history.json, or Records.json</p>
+        </div>
+        <button id="btnClosePasteModal" type="button" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-4 space-y-3">
+        <textarea id="pasteTextarea" rows="8" placeholder='Paste JSON here, e.g. { "semanticSegments": [...] } or [ { "startTime": "...", "activity": { ... } } ]' class="w-full rounded-xl bg-studio-bg border border-slate-700 p-3 text-xs font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400 resize-y"></textarea>
+        <div class="flex items-center justify-end gap-2">
+          <button id="btnCancelPaste" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">Cancel</button>
+          <button id="btnLoadPastedJson" type="button" class="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold transition">Load Pasted JSON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * TRAVEL TIMELINE — 9:16 VIDEO STUDIO
+ * Single-File HTML5 Canvas Engine + Client-Side Google Maps Timeline Parser
+ * Zero Preloaded Data • Strict Validation & Error Handling
+ * ============================================================================
+ */
+
+(() => {
+  'use strict';
+
+  // --------------------------------------------------------------------------
+  // 1. CONSTANTS & COLOR PALETTE
+  // --------------------------------------------------------------------------
+  const CANVAS_W = 1080;
+  const CANVAS_H = 1920;
+  const EARTH_RADIUS_KM = 6371;
+  const EARTH_CIRCUMFERENCE_KM = 40075;
+  const INTRO_DUR = 2.0;
+  const FINALE_DUR = 4.5;
+
+  // Vibrant neon palette rotating by chapter
+  const NEON_PALETTE = [
+    '#22d3ee', // Cyan
+    '#fb923c', // Warm Orange
+    '#f472b6', // Hot Magenta
+    '#4ade80', // Electric Lime
+    '#facc15', // Bright Gold
+    '#a78bfa', // Violet
+    '#fb7185'  // Coral
+  ];
+
+  // Atmospheric backdrop camera (India overview)
+  const INDIA_CENTER = { lat: 21.8, lng: 79.2, zoom: 4.95 };
+
+  // --------------------------------------------------------------------------
+  // 2. EMBEDDED INDIA & MAJOR STATES GEOJSON POLYGONS (CRISP BORDERS)
+  // --------------------------------------------------------------------------
+  const INDIA_OUTLINE = [
+    [35.5,74.4],[36.9,74.7],[37.0,75.5],[35.9,76.8],[35.4,77.9],[34.3,78.9],[32.8,78.9],
+    [31.9,78.6],[31.1,79.1],[30.2,80.9],[28.8,80.1],[27.7,83.4],[27.3,85.0],[26.4,87.2],
+    [27.9,88.8],[27.0,88.9],[26.8,91.6],[27.8,91.8],[29.3,94.9],[28.2,97.3],[27.1,96.0],
+    [25.6,95.1],[23.8,94.2],[22.0,93.1],[23.7,92.3],[24.4,91.3],[25.1,89.8],[26.1,88.9],
+    [25.2,88.8],[23.6,88.8],[21.7,89.1],[21.6,87.5],[20.8,87.0],[19.8,85.8],[18.8,84.5],
+    [17.7,83.3],[16.6,82.2],[15.8,80.8],[14.4,80.2],[13.1,80.3],[11.5,79.8],[10.3,79.8],
+    [9.2,79.3],[8.1,77.5],[8.5,76.9],[9.9,76.2],[11.2,75.8],[12.8,74.8],[14.8,74.1],
+    [15.6,73.7],[17.0,73.3],[19.1,72.8],[20.9,72.8],[21.6,72.5],[21.0,71.8],[20.7,70.9],
+    [22.2,69.0],[22.8,69.7],[23.2,68.6],[24.0,68.8],[24.7,71.0],[25.5,70.2],[26.9,69.5],
+    [28.0,70.5],[29.9,73.8],[31.0,74.5],[32.3,75.3],[33.3,74.1],[34.5,73.8],[35.5,74.4]
+  ];
+
+  const INDIA_STATE_LINES = [
+    [[29.9,73.8],[29.2,75.4],[28.2,76.2],[27.4,77.7],[26.7,78.0],[25.2,76.5],[24.0,74.6],[24.7,71.0]],
+    [[24.0,74.6],[22.1,74.3],[21.4,73.7],[20.2,72.8]],
+    [[15.6,73.7],[16.2,74.5],[17.2,76.1],[18.5,77.5],[19.8,78.5],[21.2,79.2],[21.5,76.0],[21.4,73.7]],
+    [[12.8,74.8],[11.6,76.3],[10.2,77.2],[8.1,77.5]],
+    [[13.1,80.3],[12.8,78.5],[11.6,76.3]],
+    [[13.1,80.3],[14.0,77.2],[15.8,77.0],[16.8,77.6],[17.5,78.5],[18.8,79.8],[17.7,83.3]],
+    [[21.6,87.5],[22.3,86.5],[22.0,84.0],[20.5,82.6],[18.8,82.0],[18.8,84.5]],
+    [[22.0,84.0],[23.5,83.0],[24.2,82.6],[24.5,80.0],[22.5,80.5],[21.2,79.2]],
+    [[27.7,83.4],[25.5,83.8],[24.2,82.6]],
+    [[26.4,87.2],[25.0,87.8],[24.0,87.2],[22.3,86.5]],
+    [[31.0,74.5],[31.8,76.3],[30.4,77.6],[29.2,77.3],[28.2,76.2]],
+    [[31.8,76.3],[32.8,77.2],[31.1,79.1]],
+    [[30.4,77.6],[29.5,78.5],[28.8,80.1]],
+    [[26.8,91.6],[26.0,91.0],[25.5,92.8],[26.8,94.5],[27.6,95.8]]
+  ];
+
+  // --------------------------------------------------------------------------
+  // 3. CITIES & REGIONS GAZETTEER (INDIA + GLOBAL HUBS)
+  // --------------------------------------------------------------------------
+  const GAZETTEER = [
+    { name: 'DELHI NCR', label: 'DELHI', lat: 28.6139, lng: 77.2090, region: 'DELHI NCR', tier: 1, r: 45 },
+    { name: 'MUMBAI', label: 'MUMBAI', lat: 19.0760, lng: 72.8777, region: 'MUMBAI', tier: 1, r: 45 },
+    { name: 'BENGALURU', label: 'BENGALURU', lat: 12.9716, lng: 77.5946, region: 'BENGALURU', tier: 1, r: 40 },
+    { name: 'HYDERABAD', label: 'HYDERABAD', lat: 17.3850, lng: 78.4867, region: 'HYDERABAD', tier: 1, r: 40 },
+    { name: 'KOLKATA', label: 'KOLKATA', lat: 22.5726, lng: 88.3639, region: 'KOLKATA', tier: 1, r: 40 },
+    { name: 'CHENNAI', label: 'CHENNAI', lat: 13.0827, lng: 80.2707, region: 'CHENNAI', tier: 1, r: 40 },
+    { name: 'AHMEDABAD', label: 'AHMEDABAD', lat: 23.0225, lng: 72.5714, region: 'AHMEDABAD', tier: 1, r: 35 },
+    { name: 'PUNE', label: 'PUNE', lat: 18.5204, lng: 73.8567, region: 'PUNE', tier: 1, r: 35 },
+    { name: 'JAIPUR', label: 'JAIPUR', lat: 26.9124, lng: 75.7873, region: 'JAIPUR', tier: 1, r: 35 },
+    { name: 'BHUBANESWAR', label: 'BHUBANESWAR', lat: 20.2961, lng: 85.8245, region: 'ODISHA', tier: 1, r: 35 },
+    { name: 'GOA', label: 'GOA', lat: 15.4909, lng: 73.8278, region: 'GOA', tier: 1, r: 45 },
+    { name: 'GUWAHATI', label: 'GUWAHATI', lat: 26.1445, lng: 91.7362, region: 'ASSAM', tier: 1, r: 35 },
+    { name: 'LUCKNOW', label: 'LUCKNOW', lat: 26.8467, lng: 80.9462, region: 'LUCKNOW', tier: 1, r: 35 },
+    { name: 'INDORE', label: 'INDORE', lat: 22.7196, lng: 75.8577, region: 'INDORE', tier: 1, r: 35 },
+    { name: 'CHANDIGARH', label: 'CHANDIGARH', lat: 30.7333, lng: 76.7794, region: 'CHANDIGARH', tier: 1, r: 30 },
+    { name: 'KOCHI', label: 'KOCHI', lat: 9.9312, lng: 76.2673, region: 'KERALA', tier: 1, r: 35 },
+    { name: 'MANALI', label: 'MANALI', lat: 32.2432, lng: 77.1892, region: 'HIMACHAL PRADESH', tier: 2, r: 25 },
+    { name: 'SHIMLA', label: 'SHIMLA', lat: 31.1048, lng: 77.1734, region: 'HIMACHAL PRADESH', tier: 2, r: 25 },
+    { name: 'DEHRADUN', label: 'DEHRADUN', lat: 30.3165, lng: 78.0322, region: 'UTTARAKHAND', tier: 2, r: 25 },
+    { name: 'RISHIKESH', label: 'RISHIKESH', lat: 30.0869, lng: 78.2676, region: 'UTTARAKHAND', tier: 2, r: 20 },
+    { name: 'AGRA', label: 'AGRA', lat: 27.1767, lng: 78.0081, region: 'AGRA', tier: 2, r: 25 },
+    { name: 'UDAIPUR', label: 'UDAIPUR', lat: 24.5854, lng: 73.7125, region: 'RAJASTHAN', tier: 2, r: 25 },
+    { name: 'VARANASI', label: 'VARANASI', lat: 25.3176, lng: 82.9739, region: 'VARANASI', tier: 2, r: 25 },
+    { name: 'AMRITSAR', label: 'AMRITSAR', lat: 31.6340, lng: 74.8723, region: 'PUNJAB', tier: 2, r: 25 },
+    { name: 'LEH', label: 'LEH', lat: 34.1526, lng: 77.5771, region: 'LADAKH', tier: 2, r: 35 },
+    { name: 'SRINAGAR', label: 'SRINAGAR', lat: 34.0837, lng: 74.7973, region: 'KASHMIR', tier: 2, r: 30 },
+    { name: 'GURUGRAM', label: 'GURUGRAM', lat: 28.4595, lng: 77.0266, region: 'DELHI NCR', tier: 3, r: 18 },
+    { name: 'NOIDA', label: 'NOIDA', lat: 28.5355, lng: 77.3910, region: 'DELHI NCR', tier: 3, r: 15 },
+    { name: 'CUTTACK', label: 'CUTTACK', lat: 20.4625, lng: 85.8830, region: 'ODISHA', tier: 3, r: 18 },
+    { name: 'PURI', label: 'PURI', lat: 19.8135, lng: 85.8312, region: 'ODISHA', tier: 3, r: 20 },
+    // Global hubs for international timelines
+    { name: 'LONDON', label: 'LONDON', lat: 51.5074, lng: -0.1278, region: 'UNITED KINGDOM', tier: 1, r: 50 },
+    { name: 'NEW YORK', label: 'NEW YORK', lat: 40.7128, lng: -74.0060, region: 'NEW YORK', tier: 1, r: 50 },
+    { name: 'SAN FRANCISCO', label: 'SAN FRANCISCO', lat: 37.7749, lng: -122.4194, region: 'CALIFORNIA', tier: 1, r: 50 },
+    { name: 'DUBAI', label: 'DUBAI', lat: 25.2048, lng: 55.2708, region: 'DUBAI', tier: 1, r: 45 },
+    { name: 'SINGAPORE', label: 'SINGAPORE', lat: 1.3521, lng: 103.8198, region: 'SINGAPORE', tier: 1, r: 35 },
+    { name: 'TOKYO', label: 'TOKYO', lat: 35.6762, lng: 139.6503, region: 'JAPAN', tier: 1, r: 50 },
+    { name: 'PARIS', label: 'PARIS', lat: 48.8566, lng: 2.3522, region: 'FRANCE', tier: 1, r: 45 },
+    { name: 'BANGKOK', label: 'BANGKOK', lat: 13.7563, lng: 100.5018, region: 'THAILAND', tier: 1, r: 45 },
+    { name: 'SYDNEY', label: 'SYDNEY', lat: -33.8688, lng: 151.2093, region: 'AUSTRALIA', tier: 1, r: 50 }
+  ];
+
+  // --------------------------------------------------------------------------
+  // 4. GEOMETRY, MATH & HAVERSINE UTILITIES
+  // --------------------------------------------------------------------------
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const toRad = d => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(Math.min(1, a)));
+  }
+
+  function computePolylineKm(pts) {
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      total += haversineKm(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+    }
+    return total;
+  }
+
+  function simplifyPolyline(pts, epsilon = 0.0012) {
+    if (pts.length <= 2) return pts;
+    let maxDist = 0;
+    let index = 0;
+    const end = pts.length - 1;
+    for (let i = 1; i < end; i++) {
+      const d = pointToSegmentDist(pts[i], pts[0], pts[end]);
+      if (d > maxDist) {
+        maxDist = d;
+        index = i;
+      }
+    }
+    if (maxDist > epsilon) {
+      const left = simplifyPolyline(pts.slice(0, index + 1), epsilon);
+      const right = simplifyPolyline(pts.slice(index), epsilon);
+      return left.slice(0, -1).concat(right);
+    }
+    return [pts[0], pts[end]];
+  }
+
+  function pointToSegmentDist(p, a, b) {
+    const dx = b[1] - a[1];
+    const dy = b[0] - a[0];
+    if (dx === 0 && dy === 0) return Math.hypot(p[1] - a[1], p[0] - a[0]);
+    const t = Math.max(0, Math.min(1, ((p[1] - a[1]) * dx + (p[0] - a[0]) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(p[1] - (a[1] + t * dx), p[0] - (a[0] + t * dy));
+  }
+
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function isValidLatLng(lat, lng) {
+    return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && !(lat === 0 && lng === 0);
+  }
+
+  function latLngToWorld(lat, lng, zoom) {
+    const scale = 256 * Math.pow(2, zoom);
+    const x = ((lng + 180) / 360) * scale;
+    const clampedLat = clamp(lat, -85.05112878, 85.05112878);
+    const sinLat = Math.sin((clampedLat * Math.PI) / 180);
+    const y = (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * scale;
+    return { x, y };
+  }
+
+  function projectToCanvas(lat, lng, cam) {
+    const pt = latLngToWorld(lat, lng, cam.zoom);
+    const center = latLngToWorld(cam.lat, cam.lng, cam.zoom);
+    return {
+      x: CANVAS_W / 2 + (pt.x - center.x),
+      y: CANVAS_H / 2 + (pt.y - center.y)
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. CLIENT-SIDE GOOGLE MAPS TIMELINE JSON PARSER + STRICT VALIDATION
+  // --------------------------------------------------------------------------
+  function parseGeoString(str) {
+    if (!str || typeof str !== 'string') return null;
+    if (str.startsWith('geo:')) {
+      const parts = str.slice(4).split(',');
+      const lat = parseFloat(parts[0]);
+      const lng = parseFloat(parts[1]);
+      if (isValidLatLng(lat, lng)) return [lat, lng];
+    }
+    const cleaned = str.replace(/°/g, '').split(',');
+    if (cleaned.length >= 2) {
+      const lat = parseFloat(cleaned[0]);
+      const lng = parseFloat(cleaned[1]);
+      if (isValidLatLng(lat, lng)) return [lat, lng];
+    }
+    return null;
+  }
+
+  function parseE7Point(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    if (typeof obj.latitudeE7 === 'number' && typeof obj.longitudeE7 === 'number') {
+      const lat = obj.latitudeE7 / 1e7;
+      const lng = obj.longitudeE7 / 1e7;
+      if (isValidLatLng(lat, lng)) return [lat, lng];
+    }
+    if (typeof obj.latE7 === 'number' && typeof obj.lngE7 === 'number') {
+      const lat = obj.latE7 / 1e7;
+      const lng = obj.lngE7 / 1e7;
+      if (isValidLatLng(lat, lng)) return [lat, lng];
+    }
+    return null;
+  }
+
+  function parseTimestampMs(val) {
+    if (val == null) return NaN;
+    if (typeof val === 'number') return val;
+    if (typeof val === 'string') {
+      if (/^\d+$/.test(val)) return Number(val);
+      return new Date(val).getTime();
+    }
+    return NaN;
+  }
+
+  function parseTimelineJSON(json) {
+    const activities = [];
+    const visits = [];
+    const breadcrumbs = [];
+
+    if (!json || typeof json !== 'object') {
+      throw {
+        code: 'NOT_TIMELINE',
+        title: 'Not a Google Maps Timeline File',
+        reason: 'This JSON file does not contain a Google Maps Timeline object or array.',
+        tip: 'Expected an export such as Timeline.json, location-history.json, or Records.json containing semanticSegments, timelineObjects, locations, or visit/activity/timelinePath entries.'
+      };
+    }
+
+    let mode = null;
+    let items = [];
+
+    if (Array.isArray(json)) {
+      // Check if array looks like modern on-device Timeline export
+      const sample = json.slice(0, 50);
+      const hasModernKeys = sample.some(
+        el => el && typeof el === 'object' && ('visit' in el || 'activity' in el || 'timelinePath' in el || 'startTime' in el)
+      );
+      if (hasModernKeys) {
+        mode = 'modern';
+        items = json;
+      }
+    } else if (Array.isArray(json.semanticSegments)) {
+      mode = 'modern';
+      items = json.semanticSegments;
+    } else if (Array.isArray(json.timelineObjects)) {
+      mode = 'legacy_semantic';
+      items = json.timelineObjects;
+    } else if (Array.isArray(json.locations)) {
+      mode = 'legacy_records';
+      items = json.locations;
+    }
+
+    if (!mode) {
+      throw {
+        code: 'NOT_TIMELINE',
+        title: 'Unrecognized JSON Structure',
+        reason: 'The file is valid JSON, but it does not match any Google Maps Timeline format.',
+        tip: 'Make sure you uploaded a Google Maps Timeline export (Timeline.json, location-history.json, or Records.json) with semanticSegments, timelineObjects, locations, or visit/activity/timelinePath items.'
+      };
+    }
+
+    if (mode === 'legacy_semantic') {
+      for (let i = 0; i < items.length; i++) {
+        const obj = items[i];
+        if (!obj || typeof obj !== 'object') continue;
+        if (obj.activitySegment) {
+          const seg = obj.activitySegment;
+          const startMs = parseTimestampMs(seg.duration?.startTimestamp || seg.duration?.startTimestampMs);
+          const endMs = parseTimestampMs(seg.duration?.endTimestamp || seg.duration?.endTimestampMs);
+          const startPt = parseE7Point(seg.startLocation);
+          const endPt = parseE7Point(seg.endLocation);
+          if (!Number.isFinite(startMs) || !startPt || !endPt) continue;
+          const pts = [startPt];
+          if (seg.waypointPath?.waypoints) {
+            for (const wp of seg.waypointPath.waypoints) {
+              const p = parseE7Point(wp);
+              if (p) pts.push(p);
+            }
+          }
+          pts.push(endPt);
+          const rawType = (seg.activityType || 'driving').toLowerCase();
+          activities.push({
+            startMs,
+            endMs: Number.isFinite(endMs) ? endMs : startMs + 600000,
+            type: rawType.includes('fly') ? 'flying' : rawType,
+            pts
+          });
+        } else if (obj.placeVisit) {
+          const pv = obj.placeVisit;
+          const startMs = parseTimestampMs(pv.duration?.startTimestamp || pv.duration?.startTimestampMs);
+          const endMs = parseTimestampMs(pv.duration?.endTimestamp || pv.duration?.endTimestampMs);
+          const pt = parseE7Point(pv.location);
+          if (Number.isFinite(startMs) && pt) {
+            visits.push({ startMs, endMs: Number.isFinite(endMs) ? endMs : startMs, pt });
+          }
+        }
+      }
+    } else if (mode === 'legacy_records') {
+      // Legacy Google Takeout Records.json: array of raw E7 location pings
+      const pings = [];
+      for (let i = 0; i < items.length; i++) {
+        const loc = items[i];
+        const pt = parseE7Point(loc);
+        const ms = parseTimestampMs(loc?.timestamp || loc?.timestampMs);
+        if (pt && Number.isFinite(ms)) {
+          pings.push({ ms, lat: pt[0], lng: pt[1] });
+        }
+      }
+      pings.sort((a, b) => a.ms - b.ms);
+      // Group consecutive pings into trip segments when time gap > 45 min or distance jump > 150 km
+      let currentPts = [];
+      let segStartMs = 0;
+      let segEndMs = 0;
+      for (let i = 0; i < pings.length; i++) {
+        const p = pings[i];
+        if (currentPts.length === 0) {
+          currentPts = [[p.lat, p.lng]];
+          segStartMs = p.ms;
+          segEndMs = p.ms;
+        } else {
+          const prev = pings[i - 1];
+          const dtMin = (p.ms - prev.ms) / 60000;
+          const dKm = haversineKm(prev.lat, prev.lng, p.lat, p.lng);
+          if (dtMin > 45 || dKm > 150) {
+            if (currentPts.length >= 2) {
+              activities.push({
+                startMs: segStartMs,
+                endMs: Math.max(segEndMs, segStartMs + 60000),
+                type: 'driving',
+                pts: simplifyPolyline(currentPts, 0.0015)
+              });
+            }
+            currentPts = [[p.lat, p.lng]];
+            segStartMs = p.ms;
+            segEndMs = p.ms;
+          } else {
+            if (dKm > 0.05) currentPts.push([p.lat, p.lng]);
+            segEndMs = p.ms;
+          }
+        }
+      }
+      if (currentPts.length >= 2) {
+        activities.push({
+          startMs: segStartMs,
+          endMs: Math.max(segEndMs, segStartMs + 60000),
+          type: 'driving',
+          pts: simplifyPolyline(currentPts, 0.0015)
+        });
+      }
+    } else {
+      // Modern on-device export array OR semanticSegments
+      for (let i = 0; i < items.length; i++) {
+        const seg = items[i];
+        if (!seg || typeof seg !== 'object') continue;
+        const startMs = parseTimestampMs(seg.startTime);
+        const endMs = parseTimestampMs(seg.endTime) || startMs;
+
+        if (Array.isArray(seg.timelinePath)) {
+          for (let j = 0; j < seg.timelinePath.length; j++) {
+            const tp = seg.timelinePath[j];
+            const pt = parseGeoString(tp?.point);
+            if (!pt) continue;
+            let ms = NaN;
+            if (tp.time) {
+              ms = parseTimestampMs(tp.time);
+            } else if (Number.isFinite(startMs) && tp.durationMinutesOffsetFromStartTime != null) {
+              ms = startMs + Number(tp.durationMinutesOffsetFromStartTime) * 60000;
+            }
+            if (Number.isFinite(ms)) {
+              breadcrumbs.push({ ms, lat: pt[0], lng: pt[1] });
+            }
+          }
+        }
+
+        if (seg.activity) {
+          const act = seg.activity;
+          const startPt = parseGeoString(act.start?.latLng || act.start);
+          const endPt = parseGeoString(act.end?.latLng || act.end);
+          if (!Number.isFinite(startMs) || !startPt || !endPt) continue;
+          const rawType = (act.topCandidate?.type || 'driving').toLowerCase();
+          activities.push({
+            startMs,
+            endMs: Number.isFinite(endMs) ? endMs : startMs + 600000,
+            type: rawType.includes('fly') ? 'flying' : rawType,
+            pts: [startPt, endPt]
+          });
+        }
+
+        if (seg.visit) {
+          const v = seg.visit;
+          const pt = parseGeoString(v.topCandidate?.placeLocation?.latLng || v.topCandidate?.placeLocation);
+          if (Number.isFinite(startMs) && pt) {
+            visits.push({ startMs, endMs: Number.isFinite(endMs) ? endMs : startMs, pt });
+          }
+        }
+      }
+    }
+
+    breadcrumbs.sort((a, b) => a.ms - b.ms);
+    activities.sort((a, b) => a.startMs - b.startMs);
+    visits.sort((a, b) => a.startMs - b.startMs);
+
+    // Splice intermediate GPS breadcrumbs into activities
+    if (breadcrumbs.length > 0) {
+      for (let i = 0; i < activities.length; i++) {
+        const act = activities[i];
+        if (act.type === 'flying' || act.pts.length > 2) continue;
+        const startIdx = lowerBound(breadcrumbs, act.startMs - 120000);
+        const spliced = [act.pts[0]];
+        for (let j = startIdx; j < breadcrumbs.length; j++) {
+          const bc = breadcrumbs[j];
+          if (bc.ms > act.endMs + 120000) break;
+          spliced.push([bc.lat, bc.lng]);
+        }
+        spliced.push(act.pts[act.pts.length - 1]);
+        if (spliced.length > 2) {
+          act.pts = simplifyPolyline(spliced, 0.0012);
+        }
+      }
+    }
+
+    return { activities, visits };
+  }
+
+  function lowerBound(arr, targetMs) {
+    let lo = 0, hi = arr.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (arr[mid].ms < targetMs) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  // --------------------------------------------------------------------------
+  // 6. FILTERING, MISSING FLIGHT BRIDGING & AUTOMATIC CHAPTERING
+  // --------------------------------------------------------------------------
+  function processYearTrips(parsedData, selectedYear, enableGlitchFilter) {
+    const isAllYears = selectedYear === 'ALL';
+    const yearNum = parseInt(selectedYear, 10);
+
+    const acts = parsedData.activities.filter(a => {
+      const y = new Date(a.startMs).getFullYear();
+      return isAllYears || y === yearNum;
+    });
+
+    const visits = parsedData.visits.filter(v => {
+      const y = new Date(v.startMs).getFullYear();
+      return isAllYears || y === yearNum;
+    });
+
+    let trips = [];
+    for (let i = 0; i < acts.length; i++) {
+      const a = acts[i];
+      const distKm = computePolylineKm(a.pts);
+      const straightKm = haversineKm(a.pts[0][0], a.pts[0][1], a.pts[a.pts.length - 1][0], a.pts[a.pts.length - 1][1]);
+      const durHours = Math.max(0.01, (a.endMs - a.startMs) / 3600000);
+      const speedKmh = straightKm / durHours;
+
+      if (enableGlitchFilter) {
+        if (distKm < 0.15) continue;
+        if (speedKmh > 1050 && straightKm > 350 && durHours < 0.5) continue;
+      }
+
+      const isFlight = a.type === 'flying' || straightKm >= 300;
+      trips.push({
+        id: 't_' + i,
+        startMs: a.startMs,
+        endMs: a.endMs,
+        year: new Date(a.startMs).getFullYear(),
+        type: isFlight ? 'flying' : a.type,
+        isFlight,
+        pts: isFlight ? [a.pts[0], a.pts[a.pts.length - 1]] : a.pts,
+        distKm: isFlight ? straightKm : distKm
+      });
+    }
+
+    if (enableGlitchFilter && trips.length >= 2) {
+      const cleaned = [];
+      for (let i = 0; i < trips.length; i++) {
+        const cur = trips[i];
+        const next = trips[i + 1];
+        if (next && cur.distKm > 400 && next.distKm > 400) {
+          const gapHours = (next.endMs - cur.startMs) / 3600000;
+          const returnDist = haversineKm(
+            cur.pts[0][0], cur.pts[0][1],
+            next.pts[next.pts.length - 1][0], next.pts[next.pts.length - 1][1]
+          );
+          if (gapHours < 2.0 && returnDist < 50) {
+            i++;
+            continue;
+          }
+        }
+        cleaned.push(cur);
+      }
+      trips = cleaned;
+    }
+
+    // Missing Flight Bridge Detection (> 250 km gap between consecutive events)
+    const timelineEvents = [
+      ...trips.map(t => ({ ms: t.startMs, endMs: t.endMs, startPt: t.pts[0], endPt: t.pts[t.pts.length - 1], kind: 'trip' })),
+      ...visits.map(v => ({ ms: v.startMs, endMs: v.endMs, startPt: v.pt, endPt: v.pt, kind: 'visit' }))
+    ].sort((a, b) => a.ms - b.ms);
+
+    const bridgedFlights = [];
+    for (let i = 1; i < timelineEvents.length; i++) {
+      const prev = timelineEvents[i - 1];
+      const curr = timelineEvents[i];
+      const jumpKm = haversineKm(prev.endPt[0], prev.endPt[1], curr.startPt[0], curr.startPt[1]);
+      if (jumpKm > 250 && jumpKm < 18000) {
+        const bridgeMs = Math.round((prev.endMs + curr.ms) / 2);
+        const alreadyCovered = trips.some(t => t.isFlight && Math.abs(t.startMs - bridgeMs) < 12 * 3600000);
+        if (!alreadyCovered) {
+          bridgedFlights.push({
+            id: 'bridge_' + i,
+            startMs: bridgeMs,
+            endMs: bridgeMs + 7200000,
+            year: new Date(bridgeMs).getFullYear(),
+            type: 'flying',
+            isFlight: true,
+            pts: [prev.endPt, curr.startPt],
+            distKm: jumpKm
+          });
+        }
+      }
+    }
+
+    return trips.concat(bridgedFlights).sort((a, b) => a.startMs - b.startMs);
+  }
+
+  function lookupRegion(lat, lng) {
+    let best = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < GAZETTEER.length; i++) {
+      const g = GAZETTEER[i];
+      const d = haversineKm(lat, lng, g.lat, g.lng);
+      if (d <= g.r * 2.2 && d < bestDist) {
+        bestDist = d;
+        best = g;
+      }
+    }
+    if (best) return best.region;
+    for (let i = 0; i < GAZETTEER.length; i++) {
+      const g = GAZETTEER[i];
+      const d = haversineKm(lat, lng, g.lat, g.lng);
+      if (d < bestDist) {
+        bestDist = d;
+        best = g;
+      }
+    }
+    return best && bestDist < 300 ? best.region : 'TRAVEL';
+  }
+
+  function buildChapters(trips) {
+    if (!trips.length) return [];
+
+    const chapters = [];
+    let current = null;
+
+    for (let i = 0; i < trips.length; i++) {
+      const trip = trips[i];
+      const startReg = lookupRegion(trip.pts[0][0], trip.pts[0][1]);
+      const endReg = lookupRegion(trip.pts[trip.pts.length - 1][0], trip.pts[trip.pts.length - 1][1]);
+
+      if (trip.isFlight) {
+        const title = startReg !== endReg ? `${startReg} → ${endReg}` : `FLIGHT • ${startReg}`;
+        chapters.push({
+          title,
+          isFlightChapter: true,
+          trips: [trip],
+          startMs: trip.startMs,
+          endMs: trip.endMs,
+          totalKm: trip.distKm
+        });
+        current = null;
+      } else {
+        const reg = startReg;
+        if (!current || current.region !== reg) {
+          current = {
+            title: reg,
+            region: reg,
+            isFlightChapter: false,
+            trips: [trip],
+            startMs: trip.startMs,
+            endMs: trip.endMs,
+            totalKm: trip.distKm
+          };
+          chapters.push(current);
+        } else {
+          current.trips.push(trip);
+          current.endMs = Math.max(current.endMs, trip.endMs);
+          current.totalKm += trip.distKm;
+        }
+      }
+    }
+
+    chapters.forEach((ch, idx) => {
+      ch.color = NEON_PALETTE[idx % NEON_PALETTE.length];
+      ch.trips.forEach(t => { t.color = ch.color; });
+      ch.cam = computeChapterCamera(ch);
+      ch.dateRange = formatDateRange(ch.startMs, ch.endMs);
+    });
+
+    return chapters;
+  }
+
+  function computeChapterCamera(chapter) {
+    let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
+    for (const t of chapter.trips) {
+      for (const p of t.pts) {
+        if (p[0] < minLat) minLat = p[0];
+        if (p[0] > maxLat) maxLat = p[0];
+        if (p[1] < minLng) minLng = p[1];
+        if (p[1] > maxLng) maxLng = p[1];
+      }
+    }
+    const centerLat = (minLat + maxLat) / 2;
+    const centerLng = (minLng + maxLng) / 2;
+    const latSpan = Math.max(0.08, maxLat - minLat);
+    const lngSpan = Math.max(0.08, maxLng - minLng);
+
+    const zoomLng = Math.log2((360 * 0.68) / lngSpan) + 1.1;
+    const zoomLat = Math.log2((180 * 0.52) / latSpan) + 1.1;
+    let zoom = Math.min(zoomLng, zoomLat);
+    zoom = chapter.isFlightChapter ? clamp(zoom, 4.2, 7.2) : clamp(zoom, 6.2, 11.4);
+
+    return { lat: centerLat, lng: centerLng, zoom };
+  }
+
+  // --------------------------------------------------------------------------
+  // 7. SATELLITE TILE LOADER (WITH CORS-SAFE FALLBACK)
+  // --------------------------------------------------------------------------
+  const tileCache = new Map();
+  let corsTainted = false;
+
+  function getTile(url) {
+    if (tileCache.has(url)) return tileCache.get(url);
+    const entry = { img: new Image(), loaded: false, error: false };
+    entry.img.crossOrigin = 'anonymous';
+    entry.img.onload = () => { entry.loaded = true; };
+    entry.img.onerror = () => {
+      entry.error = true;
+      corsTainted = true;
+    };
+    entry.img.src = url;
+    tileCache.set(url, entry);
+    return entry;
+  }
+
+  function drawTilesLayer(ctx, cam, isStreetOverlay) {
+    const z = clamp(Math.round(cam.zoom), 3, 14);
+    const tileScale = Math.pow(2, cam.zoom - z);
+    const tilePx = 256 * tileScale;
+
+    const centerWorld = latLngToWorld(cam.lat, cam.lng, z);
+    const halfW = (CANVAS_W / 2) / tileScale;
+    const halfH = (CANVAS_H / 2) / tileScale;
+
+    const minTX = Math.floor((centerWorld.x - halfW) / 256);
+    const maxTX = Math.floor((centerWorld.x + halfW) / 256);
+    const minTY = Math.floor((centerWorld.y - halfH) / 256);
+    const maxTY = Math.floor((centerWorld.y + halfH) / 256);
+    const maxIndex = Math.pow(2, z);
+
+    let anyLoaded = false;
+
+    for (let tx = minTX; tx <= maxTX; tx++) {
+      for (let ty = minTY; ty <= maxTY; ty++) {
+        if (ty < 0 || ty >= maxIndex) continue;
+        const wrappedX = ((tx % maxIndex) + maxIndex) % maxIndex;
+        const url = isStreetOverlay
+          ? `https://a.basemaps.cartocdn.com/dark_only_labels/${z}/${wrappedX}/${ty}.png`
+          : `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${wrappedX}`;
+
+        const tile = getTile(url);
+        if (tile.loaded && !tile.error) {
+          anyLoaded = true;
+          const dx = CANVAS_W / 2 + (tx * 256 - centerWorld.x) * tileScale;
+          const dy = CANVAS_H / 2 + (ty * 256 - centerWorld.y) * tileScale;
+          ctx.drawImage(tile.img, Math.floor(dx), Math.floor(dy), Math.ceil(tilePx) + 1, Math.ceil(tilePx) + 1);
+        }
+      }
+    }
+    return anyLoaded;
+  }
+
+  // --------------------------------------------------------------------------
+  // 8. APPLICATION STATE & UI REFERENCES
+  // --------------------------------------------------------------------------
+  const state = {
+    hasData: false,
+    parsedData: null,
+    fileName: '',
+    availableYears: [], // sorted ascending, e.g. [2016, 2017, ..., 2026]
+    selectedYear: 'ALL',
+    guideManualOpen: false,
+    targetDuration: 35,
+    mapMode: 'satellite', // 'satellite' | 'vector'
+    glitchFilter: true,
+    customHandle: '',
+
+    trips: [],
+    chapters: [],
+    schedule: [],
+    totalKm: 0,
+    totalFlights: 0,
+    histogramBins: new Array(120).fill(null),
+    overviewCam: { ...INDIA_CENTER },
+
+    playing: false,
+    playbackSpeed: 1.0,
+    currentTime: 0,
+    lastFrameMs: 0,
+
+    isRecording: false,
+    mediaRecorder: null,
+    recordedChunks: [],
+
+    // Pending parsed data if user uploaded a file where glitch filter removed all trips
+    pendingParsedData: null,
+    pendingFileName: ''
+  };
+
+  const canvas = document.getElementById('reelCanvas');
+  const ctx = canvas.getContext('2d');
+
+  const ui = {
+    dropZone: document.getElementById('dropZone'),
+    fileInput: document.getElementById('fileInput'),
+    fileInputs: document.querySelectorAll('.file-upload-input'),
+    btnOpenPasteSidebar: document.getElementById('btnOpenPasteSidebar'),
+    btnOpenPasteStage: document.getElementById('btnOpenPasteStage'),
+    pasteModal: document.getElementById('pasteModal'),
+    pasteTextarea: document.getElementById('pasteTextarea'),
+    btnClosePasteModal: document.getElementById('btnClosePasteModal'),
+    btnCancelPaste: document.getElementById('btnCancelPaste'),
+    btnLoadPastedJson: document.getElementById('btnLoadPastedJson'),
+    loadingBanner: document.getElementById('loadingBanner'),
+    loadingTitle: document.getElementById('loadingTitle'),
+    loadingSub: document.getElementById('loadingSub'),
+    errorBanner: document.getElementById('errorBanner'),
+    errorTitle: document.getElementById('errorTitle'),
+    errorReason: document.getElementById('errorReason'),
+    errorTip: document.getElementById('errorTip'),
+    btnDismissError: document.getElementById('btnDismissError'),
+    errorActionWrap: document.getElementById('errorActionWrap'),
+    btnErrorDisableGlitch: document.getElementById('btnErrorDisableGlitch'),
+    btnToggleExportGuide: document.getElementById('btnToggleExportGuide'),
+    exportGuideCard: document.getElementById('exportGuideCard'),
+    btnCloseExportGuide: document.getElementById('btnCloseExportGuide'),
+    tabGuideIOS: document.getElementById('tabGuideIOS'),
+    tabGuideAndroid: document.getElementById('tabGuideAndroid'),
+    guideStepsIOS: document.getElementById('guideStepsIOS'),
+    guideStepsAndroid: document.getElementById('guideStepsAndroid'),
+    studioControls: document.getElementById('studioControls'),
+    stageEmptyOverlay: document.getElementById('stageEmptyOverlay'),
+    btnStageSelectFile: document.getElementById('btnStageSelectFile'),
+    stageTransportBar: document.getElementById('stageTransportBar'),
+    datasetTitle: document.getElementById('datasetTitle'),
+    datasetMeta: document.getElementById('datasetMeta'),
+    btnSwapFile: document.getElementById('btnSwapFile'),
+    btnClearData: document.getElementById('btnClearData'),
+    btnPrevYear: document.getElementById('btnPrevYear'),
+    btnNextYear: document.getElementById('btnNextYear'),
+    yearNavStats: document.getElementById('yearNavStats'),
+    yearSelect: document.getElementById('yearSelect'),
+    stagePrevYear: document.getElementById('stagePrevYear'),
+    stageYearLabel: document.getElementById('stageYearLabel'),
+    stageNextYear: document.getElementById('stageNextYear'),
+    durationSelect: document.getElementById('durationSelect'),
+    btnModeSat: document.getElementById('btnModeSat'),
+    btnModeVec: document.getElementById('btnModeVec'),
+    toggleGlitch: document.getElementById('toggleGlitch'),
+    handleInput: document.getElementById('handleInput'),
+    btnPlayPause: document.getElementById('btnPlayPause'),
+    iconPlay: document.getElementById('iconPlay'),
+    iconPause: document.getElementById('iconPause'),
+    playPauseLabel: document.getElementById('playPauseLabel'),
+    btnPrevChapter: document.getElementById('btnPrevChapter'),
+    btnNextChapter: document.getElementById('btnNextChapter'),
+    btnStepBack: document.getElementById('btnStepBack'),
+    btnStepFwd: document.getElementById('btnStepFwd'),
+    btnRestart: document.getElementById('btnRestart'),
+    scrubber: document.getElementById('scrubber'),
+    scrubberTicks: document.getElementById('scrubberTicks'),
+    timeCurrent: document.getElementById('timeCurrent'),
+    timeTotal: document.getElementById('timeTotal'),
+    timeSpeedTag: document.getElementById('timeSpeedTag'),
+    speedSlider: document.getElementById('speedSlider'),
+    speedValueBadge: document.getElementById('speedValueBadge'),
+    speedModeBadge: document.getElementById('speedModeBadge'),
+    btnSlower: document.getElementById('btnSlower'),
+    btnFaster: document.getElementById('btnFaster'),
+    speedPills: document.querySelectorAll('.speed-pill'),
+    stagePrevCh: document.getElementById('stagePrevCh'),
+    stageStepBack: document.getElementById('stageStepBack'),
+    stagePlayPause: document.getElementById('stagePlayPause'),
+    stageIconPlay: document.getElementById('stageIconPlay'),
+    stageIconPause: document.getElementById('stageIconPause'),
+    stageStepFwd: document.getElementById('stageStepFwd'),
+    stageNextCh: document.getElementById('stageNextCh'),
+    stageSlower: document.getElementById('stageSlower'),
+    stageSpeedBadge: document.getElementById('stageSpeedBadge'),
+    stageFaster: document.getElementById('stageFaster'),
+    btnExport: document.getElementById('btnExport'),
+    exportBtnText: document.getElementById('exportBtnText'),
+    exportHint: document.getElementById('exportHint'),
+    exportProgressWrap: document.getElementById('exportProgressWrap'),
+    exportStatusText: document.getElementById('exportStatusText'),
+    exportPct: document.getElementById('exportPct'),
+    exportBar: document.getElementById('exportBar'),
+    recIndicator: document.getElementById('recIndicator'),
+    statKm: document.getElementById('statKm'),
+    statTrips: document.getElementById('statTrips'),
+    statFlights: document.getElementById('statFlights'),
+    chapterList: document.getElementById('chapterList'),
+    toastContainer: document.getElementById('toastContainer')
+  };
+
+  // --------------------------------------------------------------------------
+  // 9. TOASTS, ERROR BANNER & GATED UI HELPERS
+  // --------------------------------------------------------------------------
+  function showToast(msg, type = 'info') {
+    const el = document.createElement('div');
+    const colors = type === 'error'
+      ? 'bg-red-950/90 border-red-500/60 text-red-200'
+      : type === 'success'
+        ? 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200'
+        : 'bg-slate-900/95 border-cyan-500/50 text-cyan-200';
+    el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-semibold shadow-2xl backdrop-blur transition-all ${colors}`;
+    el.textContent = msg;
+    ui.toastContainer.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(-6px)';
+      setTimeout(() => el.remove(), 250);
+    }, 3400);
+  }
+
+  function showError(title, reason, tip = '', showGlitchRetry = false) {
+    ui.errorTitle.textContent = title;
+    ui.errorReason.textContent = reason;
+    ui.errorTip.textContent = tip;
+    ui.errorTip.classList.toggle('hidden', !tip);
+    ui.errorActionWrap.classList.toggle('hidden', !showGlitchRetry);
+    ui.errorBanner.classList.remove('hidden');
+
+    if (!state.hasData) {
+      ui.dropZone.classList.add('border-red-500/80', 'bg-red-950/20');
+      ui.dropZone.classList.remove('border-slate-700');
+    }
+  }
+
+  function clearError() {
+    ui.errorBanner.classList.add('hidden');
+    ui.errorActionWrap.classList.add('hidden');
+    ui.dropZone.classList.remove('border-red-500/80', 'bg-red-950/20');
+    ui.dropZone.classList.add('border-slate-700');
+  }
+
+  function setLoading(isLoading, title = 'Reading Timeline JSON...', sub = 'Validating structure and extracting GPS routes') {
+    ui.loadingTitle.textContent = title;
+    ui.loadingSub.textContent = sub;
+    ui.loadingBanner.classList.toggle('hidden', !isLoading);
+  }
+
+  function syncGatedUI() {
+    const unlocked = state.hasData;
+    ui.studioControls.classList.toggle('hidden', !unlocked);
+    ui.stageEmptyOverlay.classList.toggle('hidden', unlocked);
+    ui.stageTransportBar.classList.toggle('hidden', !unlocked);
+    // Show export guide automatically when empty, or when manually toggled open
+    const showGuide = !unlocked || state.guideManualOpen;
+    ui.exportGuideCard.classList.toggle('hidden', !showGuide);
+    ui.btnCloseExportGuide.classList.toggle('hidden', !unlocked);
+  }
+
+  function setGuideTab(platform) {
+    const isIOS = platform === 'ios';
+    ui.guideStepsIOS.classList.toggle('hidden', !isIOS);
+    ui.guideStepsAndroid.classList.toggle('hidden', isIOS);
+    ui.tabGuideIOS.className = isIOS
+      ? 'py-1.5 px-2 rounded-md text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition flex items-center justify-center gap-1.5'
+      : 'py-1.5 px-2 rounded-md text-[11px] font-bold text-slate-400 hover:text-white border border-transparent transition flex items-center justify-center gap-1.5';
+    ui.tabGuideAndroid.className = !isIOS
+      ? 'py-1.5 px-2 rounded-md text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition flex items-center justify-center gap-1.5'
+      : 'py-1.5 px-2 rounded-md text-[11px] font-bold text-slate-400 hover:text-white border border-transparent transition flex items-center justify-center gap-1.5';
+  }
+
+  // --------------------------------------------------------------------------
+  // 10. TIMELINE SCHEDULER & FORMATTING
+  // --------------------------------------------------------------------------
+  function formatTimecode(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function formatDateRange(startMs, endMs) {
+    const opts = { month: 'short', day: 'numeric' };
+    const s = new Date(startMs).toLocaleDateString('en-US', opts);
+    const e = new Date(endMs).toLocaleDateString('en-US', opts);
+    return s === e ? s : `${s} – ${e}`;
+  }
+
+  function formatFullDate(ms) {
+    return new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
+  }
+
+  function computeOverviewCamera(trips) {
+    if (!trips.length) return { ...INDIA_CENTER };
+    let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
+    for (const t of trips) {
+      for (const p of t.pts) {
+        if (p[0] < minLat) minLat = p[0];
+        if (p[0] > maxLat) maxLat = p[0];
+        if (p[1] < minLng) minLng = p[1];
+        if (p[1] > maxLng) maxLng = p[1];
+      }
+    }
+    const latSpan = Math.max(1.2, maxLat - minLat);
+    const lngSpan = Math.max(1.2, maxLng - minLng);
+    const zoomLng = Math.log2((360 * 0.72) / lngSpan) + 1.0;
+    const zoomLat = Math.log2((180 * 0.54) / latSpan) + 1.0;
+    return {
+      lat: (minLat + maxLat) / 2,
+      lng: (minLng + maxLng) / 2,
+      zoom: clamp(Math.min(zoomLng, zoomLat), 2.5, 9.5)
+    };
+  }
+
+  function buildSchedule() {
+    const activeDur = Math.max(6, state.targetDuration - INTRO_DUR - FINALE_DUR);
+    const trips = state.trips;
+    state.schedule = [];
+    state.totalKm = trips.reduce((acc, t) => acc + t.distKm, 0);
+    state.totalFlights = trips.filter(t => t.isFlight).length;
+    state.overviewCam = computeOverviewCamera(trips);
+
+    // Build 120-bin annual histogram
+    state.histogramBins = new Array(120).fill(null).map(() => ({ km: 0, color: '#22d3ee' }));
+    for (const t of trips) {
+      const d = new Date(t.startMs);
+      const dayOfYear = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+      const bin = clamp(Math.floor((dayOfYear / 366) * 120), 0, 119);
+      state.histogramBins[bin].km += t.distKm;
+      state.histogramBins[bin].color = t.color || '#22d3ee';
+    }
+
+    if (!trips.length) return;
+
+    // Weight each trip duration so flights and longer legs feel cinematic
+    const weights = trips.map(t => (t.isFlight ? 2.4 : clamp(0.6 + Math.log10(1 + t.distKm) * 0.45, 0.5, 1.8)));
+    const totalWeight = weights.reduce((a, b) => a + b, 0);
+
+    let cursor = INTRO_DUR;
+    let cumKm = 0;
+
+    for (let i = 0; i < trips.length; i++) {
+      const dur = (weights[i] / totalWeight) * activeDur;
+      const startSec = cursor;
+      const endSec = cursor + dur;
+      state.schedule.push({
+        trip: trips[i],
+        startSec,
+        endSec,
+        cumKmBefore: cumKm,
+        cumKmAfter: cumKm + trips[i].distKm
+      });
+      cumKm += trips[i].distKm;
+      cursor = endSec;
+    }
+
+    // Assign start/end times to chapters
+    state.chapters.forEach(ch => {
+      const items = state.schedule.filter(s => ch.trips.includes(s.trip));
+      if (items.length) {
+        ch.startTimeSec = items[0].startSec;
+        ch.endTimeSec = items[items.length - 1].endSec;
+      }
+    });
+
+    renderSidebarStats();
+  }
+
+  function renderSidebarStats() {
+    ui.statKm.textContent = `${Math.round(state.totalKm).toLocaleString()} km`;
+    ui.statTrips.textContent = state.trips.length.toLocaleString();
+    ui.statFlights.textContent = state.totalFlights.toLocaleString();
+    ui.yearNavStats.textContent = `${state.trips.length.toLocaleString()} trips • ${Math.round(state.totalKm).toLocaleString()} km`;
+
+    ui.datasetTitle.textContent = state.fileName || 'Timeline.json';
+    const yrLabel = state.selectedYear === 'ALL' ? 'All Years' : state.selectedYear;
+    ui.datasetMeta.textContent = `${yrLabel} • ${state.trips.length.toLocaleString()} trips • ${state.chapters.length} chapters`;
+    syncYearNavUI();
+
+    ui.chapterList.innerHTML = '';
+    state.chapters.forEach(ch => {
+      const btn = document.createElement('button');
+      btn.className = 'w-full text-left px-2.5 py-1.5 rounded-lg bg-studio-bg hover:bg-slate-800 border border-slate-800 flex items-center justify-between gap-2 transition';
+      btn.innerHTML = `
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${ch.color}; box-shadow:0 0 8px ${ch.color}"></span>
+          <span class="text-[11px] font-bold text-slate-200 truncate">${ch.title}</span>
+        </div>
+        <span class="text-[10px] font-mono text-slate-400 shrink-0">${Math.round(ch.totalKm).toLocaleString()} km</span>
+      `;
+      btn.addEventListener('click', () => {
+        if (Number.isFinite(ch.startTimeSec)) {
+          state.currentTime = ch.startTimeSec;
+        }
+      });
+      ui.chapterList.appendChild(btn);
+    });
+    renderScrubberTicks();
+  }
+
+  function renderScrubberTicks() {
+    if (!ui.scrubberTicks) return;
+    ui.scrubberTicks.innerHTML = '';
+    state.chapters.forEach(ch => {
+      if (!Number.isFinite(ch.startTimeSec)) return;
+      const pct = clamp((ch.startTimeSec / state.targetDuration) * 100, 0, 100);
+      const tick = document.createElement('div');
+      tick.className = 'absolute top-0 w-1 h-2 rounded-full';
+      tick.style.left = `calc(${pct}% - 2px)`;
+      tick.style.backgroundColor = ch.color;
+      tick.title = ch.title;
+      ui.scrubberTicks.appendChild(tick);
+    });
+  }
+
+  function populateYearSelector(parsedData) {
+    const yearsSet = new Set();
+    for (const a of parsedData.activities) {
+      const y = new Date(a.startMs).getFullYear();
+      if (y >= 2005 && y <= 2100) yearsSet.add(y);
+    }
+    for (const v of parsedData.visits) {
+      const y = new Date(v.startMs).getFullYear();
+      if (y >= 2005 && y <= 2100) yearsSet.add(y);
+    }
+    // Sort ascending for intuitive Prev (◀) / Next (▶) navigation
+    const yearsAsc = Array.from(yearsSet).sort((a, b) => a - b);
+    state.availableYears = yearsAsc;
+
+    ui.yearSelect.innerHTML = '';
+    // List latest year first in dropdown
+    for (let i = yearsAsc.length - 1; i >= 0; i--) {
+      const y = yearsAsc[i];
+      const opt = document.createElement('option');
+      opt.value = String(y);
+      opt.textContent = String(y);
+      ui.yearSelect.appendChild(opt);
+    }
+    if (yearsAsc.length > 1) {
+      const optAll = document.createElement('option');
+      optAll.value = 'ALL';
+      optAll.textContent = `All Years (${yearsAsc[0]}–${yearsAsc[yearsAsc.length - 1]})`;
+      ui.yearSelect.appendChild(optAll);
+    }
+
+    // ALWAYS default to the latest available year (highest numeric year)
+    state.selectedYear = yearsAsc.length ? String(yearsAsc[yearsAsc.length - 1]) : 'ALL';
+    ui.yearSelect.value = state.selectedYear;
+    syncYearNavUI();
+  }
+
+  function syncYearNavUI() {
+    const years = state.availableYears;
+    const isAll = state.selectedYear === 'ALL';
+    const curYearNum = isAll ? null : parseInt(state.selectedYear, 10);
+    const idx = isAll ? -1 : years.indexOf(curYearNum);
+
+    const hasPrev = isAll ? years.length > 0 : idx > 0;
+    const hasNext = isAll ? false : (idx >= 0 && idx < years.length - 1);
+
+    const prevYearTarget = isAll
+      ? (years.length ? years[years.length - 1] : null)
+      : (hasPrev ? years[idx - 1] : null);
+    const nextYearTarget = hasNext ? years[idx + 1] : null;
+
+    [ui.btnPrevYear, ui.stagePrevYear].forEach(btn => {
+      btn.disabled = !hasPrev;
+      btn.title = prevYearTarget ? `Go to ${prevYearTarget}` : 'Earliest available year';
+    });
+    [ui.btnNextYear, ui.stageNextYear].forEach(btn => {
+      btn.disabled = !hasNext;
+      btn.title = nextYearTarget ? `Go to ${nextYearTarget}` : 'Latest available year';
+    });
+
+    ui.stageYearLabel.textContent = isAll ? 'ALL' : String(state.selectedYear);
+  }
+
+  function navigateYear(delta) {
+    if (!state.hasData || !state.availableYears.length) return;
+    const years = state.availableYears;
+    let targetYear = null;
+
+    if (state.selectedYear === 'ALL') {
+      if (delta < 0) targetYear = String(years[years.length - 1]);
+    } else {
+      const idx = years.indexOf(parseInt(state.selectedYear, 10));
+      const nextIdx = idx + delta;
+      if (nextIdx >= 0 && nextIdx < years.length) {
+        targetYear = String(years[nextIdx]);
+      }
+    }
+
+    if (targetYear && targetYear !== state.selectedYear) {
+      state.selectedYear = targetYear;
+      ui.yearSelect.value = targetYear;
+      rebuildFromCurrentData();
+      state.currentTime = 0;
+      state.playing = true;
+      syncPlayButton();
+      showToast(`Switched to ${targetYear}`, 'info');
+    }
+  }
+
+  function rebuildFromCurrentData() {
+    if (!state.parsedData) return;
+    state.trips = processYearTrips(state.parsedData, state.selectedYear, state.glitchFilter);
+    state.chapters = buildChapters(state.trips);
+    buildSchedule();
+    state.currentTime = 0;
+    updateDurationReadout();
+  }
+
+  // --------------------------------------------------------------------------
+  // 11. PLAYBACK, SPEED & MAP MODE CONTROLS
+  // --------------------------------------------------------------------------
+  function updateDurationReadout() {
+    const effectiveSec = state.targetDuration / state.playbackSpeed;
+    if (ui.timeTotal) ui.timeTotal.textContent = formatTimecode(effectiveSec);
+    if (ui.timeSpeedTag) ui.timeSpeedTag.textContent = `@ ${state.playbackSpeed.toFixed(2)}x`;
+    if (ui.exportHint) {
+      ui.exportHint.textContent = `Pure 1080×1920 @ 30fps • 8 Mbps (~${Math.max(1, Math.round(effectiveSec))}s)`;
+    }
+  }
+
+  function syncPlayButton() {
+    const playing = state.playing;
+    if (ui.iconPlay) ui.iconPlay.classList.toggle('hidden', playing);
+    if (ui.iconPause) ui.iconPause.classList.toggle('hidden', !playing);
+    if (ui.playPauseLabel) ui.playPauseLabel.textContent = playing ? 'Pause' : 'Play';
+    if (ui.stageIconPlay) ui.stageIconPlay.classList.toggle('hidden', playing);
+    if (ui.stageIconPause) ui.stageIconPause.classList.toggle('hidden', !playing);
+  }
+
+  function syncMapModeButtons() {
+    const isSat = state.mapMode === 'satellite';
+    if (ui.btnModeSat) {
+      ui.btnModeSat.className = isSat
+        ? 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-cyan-500/20 text-cyan-300 transition'
+        : 'px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-400 hover:text-white transition';
+    }
+    if (ui.btnModeVec) {
+      ui.btnModeVec.className = !isSat
+        ? 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-cyan-500/20 text-cyan-300 transition'
+        : 'px-2.5 py-1 rounded-md text-[11px] font-bold text-slate-400 hover:text-white transition';
+    }
+  }
+
+  function togglePlayPause() {
+    if (!state.hasData) return;
+    if (!state.playing && state.currentTime >= state.targetDuration - 0.05) {
+      state.currentTime = 0;
+    }
+    state.playing = !state.playing;
+    state.lastFrameMs = performance.now();
+    syncPlayButton();
+  }
+
+  function stepTime(deltaSec) {
+    if (!state.hasData) return;
+    state.currentTime = clamp(state.currentTime + deltaSec, 0, state.targetDuration);
+  }
+
+  function jumpToChapter(delta) {
+    if (!state.hasData || !state.chapters.length) return;
+    let curIdx = -1;
+    for (let i = 0; i < state.chapters.length; i++) {
+      if (Number.isFinite(state.chapters[i].startTimeSec) && state.currentTime >= state.chapters[i].startTimeSec - 0.05) {
+        curIdx = i;
+      }
+    }
+    let targetIdx;
+    if (delta < 0) {
+      if (curIdx <= 0) {
+        state.currentTime = 0;
+        return;
+      }
+      const curCh = state.chapters[curIdx];
+      targetIdx = (state.currentTime - curCh.startTimeSec > 1.2) ? curIdx : curIdx - 1;
+    } else {
+      targetIdx = clamp(curIdx + 1, 0, state.chapters.length - 1);
+    }
+    const target = state.chapters[targetIdx];
+    if (target && Number.isFinite(target.startTimeSec)) {
+      state.currentTime = target.startTimeSec;
+    }
+  }
+
+  function setPlaybackSpeed(rawSpeed) {
+    const s = Math.round(clamp(Number(rawSpeed) || 1.0, 0.25, 4.0) * 20) / 20;
+    state.playbackSpeed = s;
+    const label = `${s.toFixed(2)}x`;
+    if (ui.speedSlider) ui.speedSlider.value = String(s);
+    if (ui.speedValueBadge) ui.speedValueBadge.textContent = label;
+    if (ui.stageSpeedBadge) ui.stageSpeedBadge.textContent = label;
+    if (ui.speedModeBadge) {
+      if (s < 0.99) {
+        ui.speedModeBadge.textContent = 'Slow-Mo';
+        ui.speedModeBadge.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      } else if (s > 1.01) {
+        ui.speedModeBadge.textContent = 'Fast';
+        ui.speedModeBadge.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else {
+        ui.speedModeBadge.textContent = 'Normal';
+        ui.speedModeBadge.className = 'text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700';
+      }
+    }
+    ui.speedPills.forEach(pill => {
+      const pVal = parseFloat(pill.dataset.speed);
+      const isMatch = Math.abs(pVal - s) < 0.01;
+      const baseColor = pVal < 1 ? 'text-amber-300' : (pVal > 1 ? 'text-emerald-300' : 'text-cyan-200');
+      pill.className = isMatch
+        ? 'speed-pill py-1 rounded-md text-[10px] font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200 transition'
+        : `speed-pill py-1 rounded-md text-[10px] font-bold border border-slate-700 bg-studio-bg ${baseColor} hover:bg-slate-800 transition`;
+    });
+    updateDurationReadout();
+  }
+
+  // --------------------------------------------------------------------------
+  // 12. FILE UPLOAD, PASTE FALLBACK, VALIDATION & SAFE STATE PRESERVATION
+  // --------------------------------------------------------------------------
+  function processJsonText(text, sourceName) {
+    if (!text || !text.trim()) {
+      setLoading(false);
+      showError(
+        'Empty JSON Input',
+        `"${sourceName}" contains no JSON data.`,
+        'Please select or paste a valid Google Maps Timeline JSON export.'
+      );
+      return;
+    }
+
+    setLoading(true, 'Parsing & validating Timeline...', 'Extracting routes, GPS breadcrumbs & flights');
+    setTimeout(() => {
+      try {
+        let json;
+        try {
+          json = JSON.parse(text);
+        } catch (syntaxErr) {
+          const msg = String(syntaxErr.message || '');
+          const isTruncated = /end of|eof|unterminated|unexpected end/i.test(msg);
+          throw {
+            code: 'JSON_SYNTAX',
+            title: isTruncated ? 'Truncated or Incomplete JSON' : 'Malformed JSON Syntax',
+            reason: `JSON.parse failed: ${msg}`,
+            tip: isTruncated
+              ? 'This file appears to have been cut off before finishing. Re-export your Timeline JSON from Google Maps and wait until the export completes.'
+              : 'The input is corrupted or not valid JSON. Make sure you did not rename a ZIP, CSV, or KML file to .json.'
+          };
+        }
+
+        const parsed = parseTimelineJSON(json);
+
+        // Check if any parseable trips exist at all
+        const tripsAllFiltered = processYearTrips(parsed, 'ALL', state.glitchFilter);
+        const tripsAllUnfiltered = processYearTrips(parsed, 'ALL', false);
+
+        if (tripsAllUnfiltered.length === 0) {
+          throw {
+            code: 'NO_TRIPS',
+            title: 'No Travel Routes Found',
+            reason: 'This Google Maps Timeline file was recognized, but it contains 0 trips or valid GPS coordinates.',
+            tip: 'Ensure Location History / Timeline was enabled on your Google account for the exported period.'
+          };
+        }
+
+        if (tripsAllFiltered.length === 0 && state.glitchFilter) {
+          state.pendingParsedData = parsed;
+          state.pendingFileName = sourceName;
+          throw {
+            code: 'ALL_FILTERED',
+            title: 'All Routes Filtered by Glitch Filter',
+            reason: `Found ${tripsAllUnfiltered.length} short or noisy segments, but all were removed by the GPS Glitch / Teleport Filter.`,
+            tip: 'You can disable the glitch filter below to load these routes anyway.',
+            showGlitchRetry: true
+          };
+        }
+
+        commitLoadedDataset(parsed, sourceName);
+      } catch (err) {
+        setLoading(false);
+        if (err && err.title) {
+          showError(err.title, err.reason, err.tip || '', !!err.showGlitchRetry);
+        } else {
+          showError(
+            'Unexpected Parsing Error',
+            err?.message || 'An unexpected error occurred while processing this file.',
+            'Try re-exporting your Google Maps Timeline JSON file.'
+          );
+        }
+      }
+    }, 40);
+  }
+
+  function handleFileUpload(file) {
+    if (!file) return;
+    clearError();
+
+    // 1. Validate non-empty file
+    if (file.size === 0) {
+      showError(
+        'Empty File',
+        `"${file.name}" is 0 bytes and contains no data.`,
+        'Re-export your Timeline data from Google Maps and make sure the download completes before uploading.'
+      );
+      return;
+    }
+
+    setLoading(true, `Reading ${file.name}...`, `File size: ${(file.size / (1024 * 1024)).toFixed(2)} MB`);
+
+    const reader = new FileReader();
+    reader.onerror = () => {
+      setLoading(false);
+      showError(
+        'File Read Error',
+        `Could not read "${file.name}" from disk.`,
+        'Check file permissions or try copying the file locally and uploading again.'
+      );
+    };
+
+    reader.onload = () => {
+      const text = typeof reader.result === 'string' ? reader.result : '';
+      processJsonText(text, file.name);
+    };
+
+    reader.readAsText(file);
+  }
+
+  function commitLoadedDataset(parsed, fileName) {
+    state.parsedData = parsed;
+    state.fileName = fileName;
+    state.hasData = true;
+    state.guideManualOpen = false;
+    state.pendingParsedData = null;
+    state.pendingFileName = '';
+
+    populateYearSelector(parsed);
+    rebuildFromCurrentData();
+
+    // If latest year has 0 trips (e.g., only visits), step back to the most recent year with trips
+    if (state.trips.length === 0 && state.availableYears.length > 1) {
+      for (let i = state.availableYears.length - 2; i >= 0; i--) {
+        const yStr = String(state.availableYears[i]);
+        const candidateTrips = processYearTrips(parsed, yStr, state.glitchFilter);
+        if (candidateTrips.length > 0) {
+          state.selectedYear = yStr;
+          ui.yearSelect.value = yStr;
+          rebuildFromCurrentData();
+          break;
+        }
+      }
+    }
+    if (state.trips.length === 0 && state.selectedYear !== 'ALL') {
+      state.selectedYear = 'ALL';
+      ui.yearSelect.value = 'ALL';
+      rebuildFromCurrentData();
+    }
+
+    setLoading(false);
+    clearError();
+    syncGatedUI();
+
+    // Auto-start playback from t = 0
+    state.currentTime = 0;
+    state.playing = true;
+    syncPlayButton();
+    showToast(`Loaded ${state.selectedYear === 'ALL' ? 'All Years' : state.selectedYear} (${state.trips.length.toLocaleString()} trips)`, 'success');
+  }
+
+  function clearLoadedDataset() {
+    if (state.isRecording && state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+      state.mediaRecorder.stop();
+    }
+    state.hasData = false;
+    state.parsedData = null;
+    state.fileName = '';
+    state.trips = [];
+    state.chapters = [];
+    state.schedule = [];
+    state.totalKm = 0;
+    state.totalFlights = 0;
+    state.playing = false;
+    state.currentTime = 0;
+    ui.fileInputs.forEach(input => { input.value = ''; });
+    clearError();
+    syncPlayButton();
+    syncGatedUI();
+  }
+
+  // --------------------------------------------------------------------------
+  // 13. CAMERA INTERPOLATION, MAP BACKDROP & CANVAS RENDERERS
+  // --------------------------------------------------------------------------
+  function lerpCam(a, b, t) {
+    const e = easeInOutCubic(clamp(t, 0, 1));
+    return {
+      lat: lerp(a.lat, b.lat, e),
+      lng: lerp(a.lng, b.lng, e),
+      zoom: lerp(a.zoom, b.zoom, e)
+    };
+  }
+
+  function getCameraAtTime(t) {
+    if (!state.hasData || !state.chapters.length) {
+      return { ...INDIA_CENTER };
+    }
+
+    const firstCam = state.chapters[0].cam || state.overviewCam;
+    const lastCam = state.chapters[state.chapters.length - 1].cam || state.overviewCam;
+    const finaleStart = state.targetDuration - FINALE_DUR;
+
+    if (t < INTRO_DUR) {
+      const introStart = {
+        lat: state.overviewCam.lat,
+        lng: state.overviewCam.lng,
+        zoom: Math.max(2.2, state.overviewCam.zoom - 0.6)
+      };
+      return lerpCam(introStart, firstCam, t / INTRO_DUR);
+    }
+
+    if (t >= finaleStart) {
+      const p = clamp((t - finaleStart) / Math.min(2.2, FINALE_DUR), 0, 1);
+      return lerpCam(lastCam, state.overviewCam, p);
+    }
+
+    let activeIdx = 0;
+    for (let i = 0; i < state.chapters.length; i++) {
+      if (Number.isFinite(state.chapters[i].startTimeSec) && t >= state.chapters[i].startTimeSec) {
+        activeIdx = i;
+      }
+    }
+
+    const ch = state.chapters[activeIdx];
+    const prevCam = activeIdx === 0 ? firstCam : (state.chapters[activeIdx - 1].cam || state.overviewCam);
+    const chStart = Number.isFinite(ch.startTimeSec) ? ch.startTimeSec : INTRO_DUR;
+    const chEnd = Number.isFinite(ch.endTimeSec) ? ch.endTimeSec : finaleStart;
+    const chDur = Math.max(0.5, chEnd - chStart);
+    const elapsed = t - chStart;
+    const transDur = Math.min(1.1, chDur * 0.45);
+
+    if (elapsed < transDur && activeIdx > 0) {
+      return lerpCam(prevCam, ch.cam, elapsed / transDur);
+    }
+
+    // Subtle cinematic zoom drift inside the active chapter
+    const drift = clamp(elapsed / chDur, 0, 1) * 0.14;
+    return {
+      lat: ch.cam.lat,
+      lng: ch.cam.lng,
+      zoom: ch.cam.zoom + drift
+    };
+  }
+
+  function drawVectorMap(cam) {
+    // Subtle dark ocean/canvas gradient
+    const bgGrad = ctx.createRadialGradient(
+      CANVAS_W / 2, CANVAS_H * 0.45, 80,
+      CANVAS_W / 2, CANVAS_H * 0.5, CANVAS_H * 0.75
+    );
+    bgGrad.addColorStop(0, '#0f172a');
+    bgGrad.addColorStop(1, '#06080f');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Subtle lat/lng graticule grid
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+    ctx.lineWidth = 1;
+    const gridStep = cam.zoom >= 7 ? 2 : 5;
+    for (let lat = -80; lat <= 80; lat += gridStep) {
+      const p1 = projectToCanvas(lat, -180, cam);
+      if (p1.y < -20 || p1.y > CANVAS_H + 20) continue;
+      ctx.beginPath();
+      ctx.moveTo(0, p1.y);
+      ctx.lineTo(CANVAS_W, p1.y);
+      ctx.stroke();
+    }
+    for (let lng = -180; lng <= 180; lng += gridStep) {
+      const p1 = projectToCanvas(0, lng, cam);
+      if (p1.x < -20 || p1.x > CANVAS_W + 20) continue;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, 0);
+      ctx.lineTo(p1.x, CANVAS_H);
+      ctx.stroke();
+    }
+
+    // Crisp India landmass fill & glowing outline
+    ctx.beginPath();
+    INDIA_OUTLINE.forEach((pt, idx) => {
+      const p = projectToCanvas(pt[0], pt[1], cam);
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(20, 30, 48, 0.85)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // State borders
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+    ctx.lineWidth = 1.25;
+    INDIA_STATE_LINES.forEach(line => {
+      ctx.beginPath();
+      line.forEach((pt, idx) => {
+        const p = projectToCanvas(pt[0], pt[1], cam);
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+    });
+
+    // City markers & labels based on zoom tier
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    for (let i = 0; i < GAZETTEER.length; i++) {
+      const g = GAZETTEER[i];
+      if (g.tier === 2 && cam.zoom < 5.2) continue;
+      if (g.tier === 3 && cam.zoom < 7.2) continue;
+      const p = projectToCanvas(g.lat, g.lng, cam);
+      if (p.x < -60 || p.x > CANVAS_W + 60 || p.y < 140 || p.y > CANVAS_H - 180) continue;
+
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, g.tier === 1 ? 3.5 : 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = g.tier === 1 ? '700 18px Inter, sans-serif' : '600 15px Inter, sans-serif';
+      ctx.fillStyle = g.tier === 1 ? 'rgba(203, 213, 225, 0.55)' : 'rgba(148, 163, 184, 0.42)';
+      ctx.fillText(g.label, p.x, p.y - 8);
+    }
+    ctx.restore();
+  }
+
+  function drawMapBackdrop(cam) {
+    drawVectorMap(cam);
+
+    if (state.mapMode === 'satellite' && !corsTainted) {
+      const loadedSat = drawTilesLayer(ctx, cam, false);
+      if (loadedSat) {
+        // Dark cinematic tint over satellite imagery for glowing neon contrast
+        ctx.fillStyle = 'rgba(6, 9, 18, 0.48)';
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        drawTilesLayer(ctx, cam, true);
+      }
+    }
+
+    // Top & bottom atmospheric vignettes for crisp HUD readability
+    const topVignette = ctx.createLinearGradient(0, 0, 0, 380);
+    topVignette.addColorStop(0, 'rgba(6, 8, 15, 0.92)');
+    topVignette.addColorStop(0.6, 'rgba(6, 8, 15, 0.45)');
+    topVignette.addColorStop(1, 'rgba(6, 8, 15, 0)');
+    ctx.fillStyle = topVignette;
+    ctx.fillRect(0, 0, CANVAS_W, 380);
+
+    const botVignette = ctx.createLinearGradient(0, CANVAS_H - 440, 0, CANVAS_H);
+    botVignette.addColorStop(0, 'rgba(6, 8, 15, 0)');
+    botVignette.addColorStop(0.45, 'rgba(6, 8, 15, 0.6)');
+    botVignette.addColorStop(1, 'rgba(6, 8, 15, 0.95)');
+    ctx.fillStyle = botVignette;
+    ctx.fillRect(0, CANVAS_H - 440, CANVAS_W, 440);
+  }
+
+  function drawFlightArc(p1, p2, progress, color, isActive) {
+    const mx = (p1.x + p2.x) / 2;
+    const my = (p1.y + p2.y) / 2;
+    const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    const lift = clamp(dist * 0.28, 50, 260);
+    const cx = mx;
+    const cy = my - lift;
+
+    const maxU = clamp(progress, 0, 1);
+    const steps = Math.max(12, Math.ceil(64 * maxU));
+
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const t = (i / steps) * maxU;
+      const x = (1 - t) * (1 - t) * p1.x + 2 * (1 - t) * t * cx + t * t * p2.x;
+      const y = (1 - t) * (1 - t) * p1.y + 2 * (1 - t) * t * cy + t * t * p2.y;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = isActive ? 7 : 4;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = isActive ? 22 : 10;
+    ctx.setLineDash([16, 10]);
+    ctx.stroke();
+    ctx.restore();
+
+    // Head point & tangent angle for airplane icon
+    const u = clamp(progress, 0, 1);
+    const hx = (1 - u) * (1 - u) * p1.x + 2 * (1 - u) * u * cx + u * u * p2.x;
+    const hy = (1 - u) * (1 - u) * p1.y + 2 * (1 - u) * u * cy + u * u * p2.y;
+    const dx = 2 * (1 - u) * (cx - p1.x) + 2 * u * (p2.x - cx);
+    const dy = 2 * (1 - u) * (cy - p1.y) + 2 * u * (p2.y - cy);
+    const angle = Math.atan2(dy, dx);
+
+    if (isActive) {
+      drawAirplaneIcon(hx, hy, angle, color);
+    }
+    return { x: hx, y: hy };
+  }
+
+  function drawAirplaneIcon(x, y, angle, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(-8, -16);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(-8, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawGroundRoute(pts, cam, progress, color, isActive) {
+    const projected = pts.map(p => projectToCanvas(p[0], p[1], cam));
+    if (projected.length < 2) return projected[0] || { x: CANVAS_W / 2, y: CANVAS_H / 2 };
+
+    // Compute cumulative pixel lengths
+    const segLens = [0];
+    let totalLen = 0;
+    for (let i = 1; i < projected.length; i++) {
+      totalLen += Math.hypot(projected[i].x - projected[i - 1].x, projected[i].y - projected[i - 1].y);
+      segLens.push(totalLen);
+    }
+    const targetLen = totalLen * clamp(progress, 0, 1);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(projected[0].x, projected[0].y);
+    let head = projected[0];
+
+    for (let i = 1; i < projected.length; i++) {
+      if (segLens[i] <= targetLen) {
+        ctx.lineTo(projected[i].x, projected[i].y);
+        head = projected[i];
+      } else {
+        const segLen = Math.max(0.0001, segLens[i] - segLens[i - 1]);
+        const frac = (targetLen - segLens[i - 1]) / segLen;
+        const hx = lerp(projected[i - 1].x, projected[i].x, frac);
+        const hy = lerp(projected[i - 1].y, projected[i].y, frac);
+        ctx.lineTo(hx, hy);
+        head = { x: hx, y: hy };
+        break;
+      }
+    }
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = isActive ? 7 : 4.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = isActive ? 20 : 8;
+    ctx.stroke();
+    ctx.restore();
+
+    if (isActive) {
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 24;
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    return head;
+  }
+
+  function drawFloatingBadge(x, y, text, color) {
+    ctx.save();
+    ctx.font = '800 24px Inter, sans-serif';
+    const w = ctx.measureText(text).width + 28;
+    const h = 42;
+    const bx = clamp(x - w / 2, 24, CANVAS_W - w - 24);
+    const by = clamp(y - 58, 220, CANVAS_H - 320);
+
+    ctx.fillStyle = 'rgba(9, 11, 16, 0.88)';
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    roundRect(ctx, bx, by, w, h, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, bx + w / 2, by + h / 2 + 1);
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawHUD(t, cumKm, activeDateMs, activeChapter) {
+    const years = state.availableYears;
+    const allRange = years.length > 1 ? `${years[0]}–${years[years.length - 1]}` : (years[0] || '');
+    const yearText = state.selectedYear === 'ALL'
+      ? `MY TRAVEL TIMELINE ${allRange}`.trim()
+      : `MY TRAVEL TIMELINE ${state.selectedYear}`;
+
+    // Top HUD: Title, Odometer, Date
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = '800 26px Inter, sans-serif';
+    ctx.fillStyle = '#22d3ee';
+    ctx.fillText(yearText, CANVAS_W / 2, 108);
+
+    ctx.font = '900 84px Inter, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`${Math.round(cumKm).toLocaleString()} km`, CANVAS_W / 2, 198);
+
+    if (activeDateMs) {
+      ctx.font = '700 28px Inter, sans-serif';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(formatFullDate(activeDateMs), CANVAS_W / 2, 248);
+    }
+
+    if (state.customHandle) {
+      ctx.font = '600 24px Inter, sans-serif';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+      ctx.fillText(state.customHandle, CANVAS_W / 2, 290);
+    }
+
+    // Bottom Chapter HUD
+    if (activeChapter && t < state.targetDuration - FINALE_DUR) {
+      ctx.font = '900 44px Inter, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = activeChapter.color;
+      ctx.shadowBlur = 18;
+      ctx.fillText(activeChapter.title, CANVAS_W / 2, CANVAS_H - 280);
+      ctx.shadowBlur = 0;
+
+      ctx.font = '600 24px Inter, sans-serif';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(activeChapter.dateRange, CANVAS_W / 2, CANVAS_H - 235);
+    }
+
+    // 12-Month J F M A M J J A S O N D Activity Histogram
+    drawHistogram(t);
+    ctx.restore();
+  }
+
+  function drawHistogram(t) {
+    const left = 72;
+    const right = CANVAS_W - 72;
+    const width = right - left;
+    const baseY = CANVAS_H - 110;
+    const maxH = 72;
+    const maxKm = Math.max(1, ...state.histogramBins.map(b => b.km));
+    const barW = width / state.histogramBins.length;
+    const prog = clamp((t - INTRO_DUR) / Math.max(1, state.targetDuration - INTRO_DUR - FINALE_DUR), 0, 1);
+
+    for (let i = 0; i < state.histogramBins.length; i++) {
+      const bin = state.histogramBins[i];
+      const h = bin.km > 0 ? Math.max(6, (bin.km / maxKm) * maxH) : 4;
+      const x = left + i * barW;
+      const active = (i / state.histogramBins.length) <= prog;
+      ctx.fillStyle = active ? bin.color : 'rgba(148, 163, 184, 0.22)';
+      ctx.fillRect(x + 1, baseY - h, Math.max(2, barW - 2), h);
+    }
+
+    const months = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+    ctx.font = '700 22px Inter, sans-serif';
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'center';
+    months.forEach((m, idx) => {
+      const x = left + ((idx + 0.5) / 12) * width;
+      ctx.fillText(m, x, baseY + 34);
+    });
+  }
+
+  function drawFinaleCard(t) {
+    const finaleStart = state.targetDuration - FINALE_DUR;
+    const alpha = clamp((t - finaleStart) / 0.8, 0, 1);
+    if (alpha <= 0) return;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const cardW = CANVAS_W - 112;
+    const cardH = 310;
+    const x = 56;
+    const y = CANVAS_H - 540;
+
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.9)';
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.5)';
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, x, y, cardW, cardH, 28);
+    ctx.fill();
+    ctx.stroke();
+
+    const earthPct = ((state.totalKm / EARTH_CIRCUMFERENCE_KM) * 100).toFixed(1);
+    const cols = [
+      { val: `${Math.round(state.totalKm).toLocaleString()} km`, lbl: 'TOTAL DISTANCE', col: '#22d3ee' },
+      { val: `${state.trips.length.toLocaleString()}`, lbl: 'TRIPS LOGGED', col: '#4ade80' },
+      { val: `${earthPct}%`, lbl: 'AROUND EARTH', col: '#fb923c' }
+    ];
+
+    cols.forEach((c, idx) => {
+      const cx = x + (cardW / 3) * (idx + 0.5);
+      ctx.textAlign = 'center';
+      ctx.font = '900 44px Inter, sans-serif';
+      ctx.fillStyle = c.col;
+      ctx.fillText(c.val, cx, y + 138);
+
+      ctx.font = '700 20px Inter, sans-serif';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(c.lbl, cx, y + 184);
+    });
+
+    ctx.font = '700 24px Inter, sans-serif';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(`${state.totalFlights} Flights • ${state.chapters.length} Chapters`, CANVAS_W / 2, y + 256);
+    ctx.restore();
+  }
+
+  function renderFrame(t) {
+    const cam = getCameraAtTime(t);
+    drawMapBackdrop(cam);
+
+    if (!state.hasData || !state.schedule.length) {
+      return;
+    }
+
+    let cumKm = 0;
+    let activeDateMs = state.schedule[0].trip.startMs;
+    let activeChapter = state.chapters[0] || null;
+    let activeHead = null;
+    let activeTrip = null;
+
+    // Draw all completed & currently active routes sequentially
+    for (let i = 0; i < state.schedule.length; i++) {
+      const item = state.schedule[i];
+      if (t < item.startSec) break;
+
+      const isActive = t >= item.startSec && t <= item.endSec;
+      const prog = isActive ? clamp((t - item.startSec) / Math.max(0.001, item.endSec - item.startSec), 0, 1) : 1;
+
+      if (item.trip.isFlight) {
+        const p1 = projectToCanvas(item.trip.pts[0][0], item.trip.pts[0][1], cam);
+        const p2 = projectToCanvas(item.trip.pts[item.trip.pts.length - 1][0], item.trip.pts[item.trip.pts.length - 1][1], cam);
+        const head = drawFlightArc(p1, p2, prog, item.trip.color, isActive);
+        if (isActive) { activeHead = head; activeTrip = item.trip; }
+      } else {
+        const head = drawGroundRoute(item.trip.pts, cam, prog, item.trip.color, isActive);
+        if (isActive) { activeHead = head; activeTrip = item.trip; }
+      }
+
+      cumKm = item.cumKmBefore + item.trip.distKm * prog;
+      activeDateMs = item.trip.startMs;
+    }
+
+    if (activeHead && activeTrip && activeTrip.distKm >= 1) {
+      drawFloatingBadge(activeHead.x, activeHead.y, `+${Math.round(activeTrip.distKm).toLocaleString()} km`, activeTrip.color);
+    }
+
+    for (let i = 0; i < state.chapters.length; i++) {
+      if (t >= state.chapters[i].startTimeSec) activeChapter = state.chapters[i];
+    }
+
+    drawHUD(t, cumKm, activeDateMs, activeChapter);
+    drawFinaleCard(t);
+  }
+
+  // --------------------------------------------------------------------------
+  // 14. 1-CLICK 9:16 VIDEO EXPORT (MP4 / WEBM @ 30FPS, 8 MBPS)
+  // --------------------------------------------------------------------------
+  function startVideoExport() {
+    if (!state.hasData || state.isRecording) return;
+
+    const mimeCandidates = [
+      'video/mp4;codecs=avc1.42E01E',
+      'video/mp4',
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm'
+    ];
+    const mimeType = mimeCandidates.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+    if (!mimeType) {
+      showError('Export Not Supported', 'Your browser does not support MediaRecorder canvas video capture.', 'Try using Chrome, Edge, or Safari.');
+      return;
+    }
+
+    try {
+      const stream = canvas.captureStream(30);
+      state.recordedChunks = [];
+      state.mediaRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8000000 });
+      state.mediaRecorder.ondataavailable = e => {
+        if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
+      };
+      state.mediaRecorder.onstop = () => {
+        state.isRecording = false;
+        ui.recIndicator.classList.add('hidden');
+        ui.exportProgressWrap.classList.add('hidden');
+        ui.btnExport.disabled = false;
+        ui.exportBtnText.textContent = 'Export 9:16 Video (MP4)';
+
+        const blob = new Blob(state.recordedChunks, { type: mimeType });
+        const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `travel-timeline-${String(state.selectedYear).toLowerCase()}.${ext}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast(`Exported 9:16 video (.${ext})!`, 'success');
+      };
+
+      state.isRecording = true;
+      state.currentTime = 0;
+      state.playing = true;
+      state.lastFrameMs = performance.now();
+      syncPlayButton();
+
+      ui.recIndicator.classList.remove('hidden');
+      ui.exportProgressWrap.classList.remove('hidden');
+      ui.btnExport.disabled = true;
+      ui.exportBtnText.textContent = 'Recording 9:16 Video...';
+      state.mediaRecorder.start(250);
+    } catch (err) {
+      state.isRecording = false;
+      showError('Export Failed', err?.message || 'Could not start video recording.', 'Try switching Map Renderer to "Vector Dark" if satellite tiles are blocked by CORS.');
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 15. EVENT LISTENERS (WITH SAFE NULL CHECKS)
+  // --------------------------------------------------------------------------
+  function on(el, evt, fn) {
+    if (el && typeof el.addEventListener === 'function') {
+      el.addEventListener(evt, fn);
+    }
+  }
+
+  // Bind all native <input type="file"> overlays (sidebar, stage overlay, swap button)
+  ui.fileInputs.forEach(input => {
+    on(input, 'change', e => {
+      const file = e.target.files?.[0];
+      if (file) handleFileUpload(file);
+      e.target.value = '';
+    });
+  });
+
+  // Drag & drop on sidebar dropzone
+  ['dragenter', 'dragover'].forEach(evt => {
+    on(ui.dropZone, evt, e => {
+      e.preventDefault();
+      ui.dropZone.classList.add('border-cyan-400', 'bg-cyan-950/20');
+    });
+  });
+  ['dragleave', 'drop'].forEach(evt => {
+    on(ui.dropZone, evt, e => {
+      e.preventDefault();
+      ui.dropZone.classList.remove('border-cyan-400', 'bg-cyan-950/20');
+    });
+  });
+  on(ui.dropZone, 'drop', e => {
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleFileUpload(file);
+  });
+
+  // Paste JSON Modal fallback
+  function openPasteModal() {
+    if (!ui.pasteModal) return;
+    ui.pasteModal.classList.remove('hidden');
+    if (ui.pasteTextarea) ui.pasteTextarea.focus();
+  }
+  function closePasteModal() {
+    if (!ui.pasteModal) return;
+    ui.pasteModal.classList.add('hidden');
+  }
+  on(ui.btnOpenPasteSidebar, 'click', openPasteModal);
+  on(ui.btnOpenPasteStage, 'click', openPasteModal);
+  on(ui.btnClosePasteModal, 'click', closePasteModal);
+  on(ui.btnCancelPaste, 'click', closePasteModal);
+  on(ui.pasteModal, 'click', e => {
+    if (e.target === ui.pasteModal) closePasteModal();
+  });
+  on(ui.btnLoadPastedJson, 'click', () => {
+    const raw = ui.pasteTextarea ? ui.pasteTextarea.value : '';
+    closePasteModal();
+    clearError();
+    processJsonText(raw, 'Pasted Timeline JSON');
+  });
+
+  on(ui.btnClearData, 'click', clearLoadedDataset);
+  on(ui.btnDismissError, 'click', clearError);
+  on(ui.btnErrorDisableGlitch, 'click', () => {
+    state.glitchFilter = false;
+    if (ui.toggleGlitch) ui.toggleGlitch.checked = false;
+    if (state.pendingParsedData) {
+      commitLoadedDataset(state.pendingParsedData, state.pendingFileName || 'Timeline.json');
+    }
+  });
+
+  on(ui.btnToggleExportGuide, 'click', () => {
+    state.guideManualOpen = !state.guideManualOpen;
+    syncGatedUI();
+  });
+  on(ui.btnCloseExportGuide, 'click', () => {
+    state.guideManualOpen = false;
+    syncGatedUI();
+  });
+  on(ui.tabGuideIOS, 'click', () => setGuideTab('ios'));
+  on(ui.tabGuideAndroid, 'click', () => setGuideTab('android'));
+
+  on(ui.btnPrevYear, 'click', () => navigateYear(-1));
+  on(ui.stagePrevYear, 'click', () => navigateYear(-1));
+  on(ui.btnNextYear, 'click', () => navigateYear(1));
+  on(ui.stageNextYear, 'click', () => navigateYear(1));
+
+  on(ui.yearSelect, 'change', e => {
+    state.selectedYear = e.target.value;
+    rebuildFromCurrentData();
+    state.currentTime = 0;
+    state.playing = true;
+    syncPlayButton();
+  });
+
+  on(ui.durationSelect, 'change', e => {
+    state.targetDuration = parseInt(e.target.value, 10) || 35;
+    buildSchedule();
+    state.currentTime = 0;
+    updateDurationReadout();
+  });
+
+  on(ui.btnModeSat, 'click', () => {
+    state.mapMode = 'satellite';
+    corsTainted = false;
+    syncMapModeButtons();
+  });
+  on(ui.btnModeVec, 'click', () => {
+    state.mapMode = 'vector';
+    syncMapModeButtons();
+  });
+
+  on(ui.toggleGlitch, 'change', e => {
+    state.glitchFilter = !!e.target.checked;
+    rebuildFromCurrentData();
+  });
+
+  on(ui.handleInput, 'input', e => {
+    state.customHandle = e.target.value.trim();
+  });
+
+  on(ui.btnPlayPause, 'click', togglePlayPause);
+  on(ui.stagePlayPause, 'click', togglePlayPause);
+  on(ui.btnRestart, 'click', () => {
+    if (!state.hasData) return;
+    state.currentTime = 0;
+    state.playing = true;
+    syncPlayButton();
+  });
+
+  on(ui.scrubber, 'input', e => {
+    if (!state.hasData) return;
+    const pct = parseFloat(e.target.value) / 1000;
+    state.currentTime = clamp(pct * state.targetDuration, 0, state.targetDuration);
+  });
+
+  on(ui.btnPrevChapter, 'click', () => jumpToChapter(-1));
+  on(ui.stagePrevCh, 'click', () => jumpToChapter(-1));
+  on(ui.btnNextChapter, 'click', () => jumpToChapter(1));
+  on(ui.stageNextCh, 'click', () => jumpToChapter(1));
+
+  on(ui.btnStepBack, 'click', () => stepTime(-2));
+  on(ui.stageStepBack, 'click', () => stepTime(-2));
+  on(ui.btnStepFwd, 'click', () => stepTime(2));
+  on(ui.stageStepFwd, 'click', () => stepTime(2));
+
+  on(ui.speedSlider, 'input', e => setPlaybackSpeed(parseFloat(e.target.value)));
+  on(ui.btnSlower, 'click', () => setPlaybackSpeed(state.playbackSpeed - 0.25));
+  on(ui.stageSlower, 'click', () => setPlaybackSpeed(state.playbackSpeed - 0.25));
+  on(ui.btnFaster, 'click', () => setPlaybackSpeed(state.playbackSpeed + 0.25));
+  on(ui.stageFaster, 'click', () => setPlaybackSpeed(state.playbackSpeed + 0.25));
+  on(ui.speedValueBadge, 'click', () => setPlaybackSpeed(1.0));
+  on(ui.stageSpeedBadge, 'click', () => setPlaybackSpeed(1.0));
+
+  ui.speedPills.forEach(pill => {
+    on(pill, 'click', () => setPlaybackSpeed(parseFloat(pill.dataset.speed)));
+  });
+
+  on(ui.btnExport, 'click', startVideoExport);
+
+  // Keyboard shortcuts (active only when timeline is loaded and not typing in inputs)
+  window.addEventListener('keydown', e => {
+    if (!state.hasData) return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlayPause();
+    } else if (e.code === 'ArrowLeft') {
+      e.preventDefault();
+      stepTime(-2);
+    } else if (e.code === 'ArrowRight') {
+      e.preventDefault();
+      stepTime(2);
+    } else if (e.key === '[' || e.key === '-') {
+      e.preventDefault();
+      setPlaybackSpeed(state.playbackSpeed - 0.25);
+    } else if (e.key === ']' || e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      setPlaybackSpeed(state.playbackSpeed + 0.25);
+    } else if (e.key === '0') {
+      e.preventDefault();
+      setPlaybackSpeed(1.0);
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // 16. MAIN ANIMATION LOOP
+  // --------------------------------------------------------------------------
+  function tick(now) {
+    if (!state.lastFrameMs) state.lastFrameMs = now;
+    const dt = Math.min(0.1, (now - state.lastFrameMs) / 1000);
+    state.lastFrameMs = now;
+
+    if (state.hasData && state.playing) {
+      state.currentTime += dt * state.playbackSpeed;
+      if (state.currentTime >= state.targetDuration) {
+        state.currentTime = state.targetDuration;
+        if (state.isRecording && state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+          state.mediaRecorder.stop();
+        }
+        state.playing = false;
+        syncPlayButton();
+      }
+    }
+
+    renderFrame(state.currentTime);
+
+    if (state.hasData) {
+      const pct = clamp(state.currentTime / state.targetDuration, 0, 1);
+      ui.scrubber.value = Math.round(pct * 1000);
+      ui.timeCurrent.textContent = formatTimecode(state.currentTime / state.playbackSpeed);
+
+      if (state.isRecording) {
+        const pctInt = Math.round(pct * 100);
+        ui.exportPct.textContent = `${pctInt}%`;
+        ui.exportBar.style.width = `${pctInt}%`;
+        const estSec = Math.max(1, Math.round(state.targetDuration / state.playbackSpeed));
+        const activeCh = state.chapters.find(c => state.currentTime >= c.startTimeSec && state.currentTime <= c.endTimeSec);
+        const chLabel = state.currentTime < INTRO_DUR
+          ? 'Intro'
+          : (activeCh ? activeCh.title : 'Finale');
+        ui.exportStatusText.textContent = `Exporting ~${estSec}s @ ${state.playbackSpeed.toFixed(2)}x • ${chLabel}`;
+      }
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  // Initialize on Window Load (Zero Preloaded Data)
+  window.onload = () => {
+    setPlaybackSpeed(1.0);
+    syncPlayButton();
+    syncMapModeButtons();
+    syncGatedUI();
+    requestAnimationFrame(tick);
+  };
+})();
+</script>
+</body>
+</html>
