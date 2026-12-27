@@ -420,7 +420,7 @@
     </aside>
 
     <!-- RIGHT STAGE: Centered 9:16 Preview Canvas + Gated Quick Transport Bar -->
-    <main class="flex-1 flex flex-col items-center justify-center gap-3 p-4 bg-[radial-gradient(ellipse_at_center,_#121826_0%,_#090b10_75%)] relative overflow-hidden">
+    <main id="mapStage" class="flex-1 flex flex-col items-center justify-center gap-3 p-4 bg-[radial-gradient(ellipse_at_center,_#121826_0%,_#090b10_75%)] relative overflow-hidden">
       <div class="stage-wrapper relative rounded-2xl overflow-hidden shadow-[0_25px_80px_rgba(0,0,0,0.85)] ring-1 ring-white/15 bg-black">
         <!-- True 1080x1920 Native Canvas -->
         <canvas id="reelCanvas" width="1080" height="1920" class="w-full h-full block relative z-0"></canvas>
@@ -529,6 +529,7 @@
   const EARTH_CIRCUMFERENCE_KM = 40075;
   const INTRO_DUR = 2.0;
   const FINALE_DUR = 4.5;
+  const BASE_PLAYBACK_RATE = 0.75; // Default 1.00x runs at the calmer 0.75x pace
 
   // Vibrant neon palette rotating by chapter
   const NEON_PALETTE = [
@@ -677,6 +678,13 @@
   function easeInOutCubic(t) {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   }
+  function easeTripProgress(prog, trip) {
+    const p = clamp(prog, 0, 1);
+    if (!trip) return p;
+    if (trip.isFlight) return lerp(p, easeInOutCubic(p), 0.65);
+    if (trip.distKm >= 80) return lerp(p, easeInOutCubic(p), 0.35);
+    return p;
+  }
 
   function isValidLatLng(lat, lng) {
     return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && !(lat === 0 && lng === 0);
@@ -691,13 +699,135 @@
     return { x, y };
   }
 
+  function worldToLatLng(wx, wy, zoom = 0) {
+    const scale = 256 * Math.pow(2, zoom);
+    const normX = ((wx % scale) + scale) % scale;
+    const lng = (normX / scale) * 360 - 180;
+    const n = Math.PI - (2 * Math.PI * clamp(wy / scale, 0.0001, 0.9999));
+    const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    return { lat, lng };
+  }
+
+  function unwrapWorldX(x, refX) {
+    while (x - refX > 128) x -= 256;
+    while (x - refX < -128) x += 256;
+    return x;
+  }
+
+  function computeBoundsCamera(pts, opts = {}) {
+    if (!pts || !pts.length) return { ...INDIA_CENTER, rawZoom: INDIA_CENTER.zoom };
+    const usableW = opts.usableW || CANVAS_W * 0.74;
+    const usableH = opts.usableH || CANVAS_H * 0.52;
+    const minZoom = opts.minZoom ?? 3.2;
+    const maxZoom = opts.maxZoom ?? 10.0;
+
+    const w0 = latLngToWorld(pts[0][0], pts[0][1], 0);
+    let minX = w0.x, maxX = w0.x, minY = w0.y, maxY = w0.y;
+    let prevX = w0.x;
+    for (let i = 1; i < pts.length; i++) {
+      const w = latLngToWorld(pts[i][0], pts[i][1], 0);
+      const ux = unwrapWorldX(w.x, prevX);
+      prevX = ux;
+      if (ux < minX) minX = ux;
+      if (ux > maxX) maxX = ux;
+      if (w.y < minY) minY = w.y;
+      if (w.y > maxY) maxY = w.y;
+    }
+
+    const spanX = Math.max(maxX - minX, 0.002);
+    const spanY = Math.max(maxY - minY, 0.002);
+    const rawZoom = Math.min(Math.log2(usableW / spanX), Math.log2(usableH / spanY));
+    const ll = worldToLatLng((minX + maxX) / 2, (minY + maxY) / 2, 0);
+    return {
+      lat: ll.lat,
+      lng: ll.lng,
+      zoom: clamp(rawZoom, minZoom, maxZoom),
+      rawZoom
+    };
+  }
+
+  function samplePolylineWorld(pts, u, refX) {
+    if (!pts || !pts.length) return { x: refX || 128, y: 128 };
+    const w0 = latLngToWorld(pts[0][0], pts[0][1], 0);
+    const x0 = refX !== undefined ? unwrapWorldX(w0.x, refX) : w0.x;
+    if (pts.length === 1) return { x: x0, y: w0.y };
+
+    const worldPts = [{ x: x0, y: w0.y }];
+    const cumLen = [0];
+    let total = 0;
+    let prevX = x0;
+    for (let i = 1; i < pts.length; i++) {
+      const w = latLngToWorld(pts[i][0], pts[i][1], 0);
+      const ux = unwrapWorldX(w.x, prevX);
+      prevX = ux;
+      total += Math.hypot(ux - worldPts[i - 1].x, w.y - worldPts[i - 1].y);
+      worldPts.push({ x: ux, y: w.y });
+      cumLen.push(total);
+    }
+
+    if (total < 1e-8) return worldPts[0];
+    const target = total * clamp(u, 0, 1);
+    for (let i = 1; i < worldPts.length; i++) {
+      if (cumLen[i] >= target) {
+        const seg = Math.max(1e-8, cumLen[i] - cumLen[i - 1]);
+        const frac = (target - cumLen[i - 1]) / seg;
+        return {
+          x: lerp(worldPts[i - 1].x, worldPts[i].x, frac),
+          y: lerp(worldPts[i - 1].y, worldPts[i].y, frac)
+        };
+      }
+    }
+    return worldPts[worldPts.length - 1];
+  }
+
+  function gaussianSmooth(arr, sigmaSamples) {
+    const n = arr.length;
+    if (sigmaSamples <= 0.01 || n < 3) return arr.slice();
+    const radius = Math.max(1, Math.ceil(sigmaSamples * 3));
+    const kernel = new Float64Array(radius * 2 + 1);
+    let sum = 0;
+    for (let i = -radius; i <= radius; i++) {
+      const w = Math.exp(-0.5 * (i * i) / (sigmaSamples * sigmaSamples));
+      kernel[i + radius] = w;
+      sum += w;
+    }
+    for (let i = 0; i < kernel.length; i++) kernel[i] /= sum;
+    const out = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      let acc = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const idx = clamp(i + k, 0, n - 1);
+        acc += arr[idx] * kernel[k + radius];
+      }
+      out[i] = acc;
+    }
+    return out;
+  }
+
   function projectToCanvas(lat, lng, cam) {
     const pt = latLngToWorld(lat, lng, cam.zoom);
     const center = latLngToWorld(cam.lat, cam.lng, cam.zoom);
+    const worldSize = 256 * Math.pow(2, cam.zoom);
+    let dx = pt.x - center.x;
+    if (dx > worldSize / 2) dx -= worldSize;
+    else if (dx < -worldSize / 2) dx += worldSize;
     return {
-      x: CANVAS_W / 2 + (pt.x - center.x),
+      x: CANVAS_W / 2 + dx,
       y: CANVAS_H / 2 + (pt.y - center.y)
     };
+  }
+
+  function projectPairToCanvas(pt1, pt2, cam) {
+    const p1 = projectToCanvas(pt1[0], pt1[1], cam);
+    const w1 = latLngToWorld(pt1[0], pt1[1], 0);
+    const w2 = latLngToWorld(pt2[0], pt2[1], 0);
+    const ux2 = unwrapWorldX(w2.x, w1.x);
+    const scale = Math.pow(2, cam.zoom);
+    const p2 = {
+      x: p1.x + (ux2 - w1.x) * scale,
+      y: p1.y + (w2.y - w1.y) * scale
+    };
+    return [p1, p2];
   }
 
   // --------------------------------------------------------------------------
@@ -743,6 +873,33 @@
       return new Date(val).getTime();
     }
     return NaN;
+  }
+
+  function cleanPlaceLabel(rawName, rawAddress, semanticType) {
+    const looksLikeCoords = s => /^geo:|^-?\d+(\.\d+)?\s*[,°]\s*-?\d+(\.\d+)?/.test(s);
+    const truncate = s => (s.length > 24 ? s.slice(0, 23).trim() + '…' : s);
+
+    if (typeof rawName === 'string') {
+      const n = rawName.trim();
+      if (n.length >= 2 && !looksLikeCoords(n)) return truncate(n);
+    }
+
+    if (typeof rawAddress === 'string' && rawAddress.trim()) {
+      const parts = rawAddress.split(',').map(p => p.trim()).filter(Boolean);
+      for (let i = 0; i < parts.length; i++) {
+        const part = parts[i].replace(/\b\d{4,}\b/g, '').trim();
+        if (part.length >= 3 && !/^\d+$/.test(part) && !looksLikeCoords(part)) {
+          return truncate(part);
+        }
+      }
+    }
+
+    if (typeof semanticType === 'string') {
+      const st = semanticType.toUpperCase();
+      if (st.includes('HOME')) return 'Home';
+      if (st.includes('WORK')) return 'Work';
+    }
+    return '';
   }
 
   function parseTimelineJSON(json) {
@@ -824,7 +981,8 @@
           const endMs = parseTimestampMs(pv.duration?.endTimestamp || pv.duration?.endTimestampMs);
           const pt = parseE7Point(pv.location);
           if (Number.isFinite(startMs) && pt) {
-            visits.push({ startMs, endMs: Number.isFinite(endMs) ? endMs : startMs, pt });
+            const name = cleanPlaceLabel(pv.location?.name, pv.location?.address, pv.location?.semanticType);
+            visits.push({ startMs, endMs: Number.isFinite(endMs) ? endMs : startMs, pt, name });
           }
         }
       }
@@ -917,13 +1075,47 @@
             type: rawType.includes('fly') ? 'flying' : rawType,
             pts: [startPt, endPt]
           });
+          const sName = cleanPlaceLabel(act.start?.name, act.start?.address, '');
+          if (sName) visits.push({ startMs, endMs: startMs, pt: startPt, name: sName });
+          const eName = cleanPlaceLabel(act.end?.name, act.end?.address, '');
+          if (eName) visits.push({ startMs: Number.isFinite(endMs) ? endMs : startMs, endMs: Number.isFinite(endMs) ? endMs : startMs, pt: endPt, name: eName });
         }
 
         if (seg.visit) {
           const v = seg.visit;
-          const pt = parseGeoString(v.topCandidate?.placeLocation?.latLng || v.topCandidate?.placeLocation);
+          const tc = v.topCandidate || {};
+          const pt = parseGeoString(tc.placeLocation?.latLng || tc.placeLocation);
           if (Number.isFinite(startMs) && pt) {
-            visits.push({ startMs, endMs: Number.isFinite(endMs) ? endMs : startMs, pt });
+            const name = cleanPlaceLabel(
+              tc.placeName || tc.name || tc.placeLocation?.name,
+              tc.address || tc.placeLocation?.address,
+              tc.semanticType
+            );
+            visits.push({ startMs, endMs: Number.isFinite(endMs) ? endMs : startMs, pt, name });
+          }
+        }
+      }
+
+      // Enrich unnamed modern visits using userLocationProfile.frequentPlaces if present
+      const freq = json && !Array.isArray(json) && Array.isArray(json.userLocationProfile?.frequentPlaces)
+        ? json.userLocationProfile.frequentPlaces
+        : [];
+      if (freq.length > 0) {
+        const labeledFreq = [];
+        for (const fp of freq) {
+          const fPt = parseGeoString(fp?.placeLocation?.latLng || fp?.placeLocation);
+          const fName = cleanPlaceLabel(fp?.name, fp?.address, fp?.label);
+          if (fPt && fName) labeledFreq.push({ pt: fPt, name: fName });
+        }
+        if (labeledFreq.length > 0) {
+          for (const v of visits) {
+            if (v.name) continue;
+            for (const lf of labeledFreq) {
+              if (haversineKm(v.pt[0], v.pt[1], lf.pt[0], lf.pt[1]) < 0.25) {
+                v.name = lf.name;
+                break;
+              }
+            }
           }
         }
       }
@@ -1108,7 +1300,17 @@
         current = null;
       } else {
         const reg = startReg;
-        if (!current || current.region !== reg) {
+        const prevTrip = current ? current.trips[current.trips.length - 1] : null;
+        const gapKm = prevTrip
+          ? haversineKm(
+              prevTrip.pts[prevTrip.pts.length - 1][0],
+              prevTrip.pts[prevTrip.pts.length - 1][1],
+              trip.pts[0][0],
+              trip.pts[0][1]
+            )
+          : 0;
+        const splitUnknownRegion = current && reg === 'TRAVEL' && gapKm > 60;
+        if (!current || current.region !== reg || splitUnknownRegion) {
           current = {
             title: reg,
             region: reg,
@@ -1138,49 +1340,115 @@
   }
 
   function computeChapterCamera(chapter) {
-    let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
-    for (const t of chapter.trips) {
-      for (const p of t.pts) {
-        if (p[0] < minLat) minLat = p[0];
-        if (p[0] > maxLat) maxLat = p[0];
-        if (p[1] < minLng) minLng = p[1];
-        if (p[1] > maxLng) maxLng = p[1];
-      }
+    let sourceTrips = chapter.trips;
+    // For local chapters that also include a long road/train leg, frame around local trips
+    // so a single long drive doesn't pull the whole city chapter too far out.
+    if (!chapter.isFlightChapter) {
+      const localTrips = chapter.trips.filter(t => t.distKm < 60);
+      if (localTrips.length > 0) sourceTrips = localTrips;
     }
-    const centerLat = (minLat + maxLat) / 2;
-    const centerLng = (minLng + maxLng) / 2;
-    const latSpan = Math.max(0.08, maxLat - minLat);
-    const lngSpan = Math.max(0.08, maxLng - minLng);
 
-    const zoomLng = Math.log2((360 * 0.68) / lngSpan) + 1.1;
-    const zoomLat = Math.log2((180 * 0.52) / latSpan) + 1.1;
-    let zoom = Math.min(zoomLng, zoomLat);
-    zoom = chapter.isFlightChapter ? clamp(zoom, 4.2, 7.2) : clamp(zoom, 6.2, 11.4);
+    const pts = [];
+    for (const t of sourceTrips) {
+      for (const p of t.pts) pts.push(p);
+    }
 
-    return { lat: centerLat, lng: centerLng, zoom };
+    if (chapter.isFlightChapter) {
+      return computeBoundsCamera(pts, {
+        usableW: CANVAS_W * 0.72,
+        usableH: CANVAS_H * 0.44,
+        minZoom: 5.0,
+        maxZoom: 8.2
+      });
+    }
+
+    return computeBoundsCamera(pts, {
+      usableW: CANVAS_W * 0.66,
+      usableH: CANVAS_H * 0.46,
+      minZoom: 6.5,
+      maxZoom: 13.0
+    });
   }
 
   // --------------------------------------------------------------------------
-  // 7. SATELLITE TILE LOADER (WITH CORS-SAFE FALLBACK)
+  // 7. LIGHTWEIGHT SATELLITE TILE LOADER (SINGLE LAYER + LRU CAP + FALLBACKS)
   // --------------------------------------------------------------------------
   const tileCache = new Map();
+  const MAX_TILE_CACHE = 220;
   let corsTainted = false;
+
+  function tileUrl(z, wrappedX, ty) {
+    return `https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${wrappedX}`;
+  }
 
   function getTile(url) {
     if (tileCache.has(url)) return tileCache.get(url);
+    if (tileCache.size >= MAX_TILE_CACHE) {
+      const oldestKey = tileCache.keys().next().value;
+      tileCache.delete(oldestKey);
+    }
     const entry = { img: new Image(), loaded: false, error: false };
     entry.img.crossOrigin = 'anonymous';
     entry.img.onload = () => { entry.loaded = true; };
-    entry.img.onerror = () => {
-      entry.error = true;
-      corsTainted = true;
-    };
+    entry.img.onerror = () => { entry.error = true; };
     entry.img.src = url;
     tileCache.set(url, entry);
     return entry;
   }
 
-  function drawTilesLayer(ctx, cam, isStreetOverlay) {
+  function drawFallbackTile(ctx, z, wrappedX, ty, dx, dy, drawW, drawH) {
+    // 1. Try closest already-loaded ancestor tile (prevents blank flashing when zooming in)
+    for (let pz = z - 1; pz >= 3; pz--) {
+      const shift = z - pz;
+      const pMax = Math.pow(2, pz);
+      const px = ((wrappedX >> shift) % pMax + pMax) % pMax;
+      const py = ty >> shift;
+      const parent = tileCache.get(tileUrl(pz, px, py));
+      if (parent && parent.loaded && !parent.error) {
+        const subCells = 1 << shift;
+        const subW = parent.img.width / subCells;
+        const subH = parent.img.height / subCells;
+        const subX = (wrappedX & (subCells - 1)) * subW;
+        const subY = (ty & (subCells - 1)) * subH;
+        ctx.drawImage(parent.img, subX, subY, subW, subH, dx, dy, drawW, drawH);
+        return true;
+      }
+    }
+
+    // 2. Try already-loaded immediate child tiles (prevents blank flashing when zooming out)
+    if (z < 14) {
+      const cz = z + 1;
+      const cMax = Math.pow(2, cz);
+      const halfW = drawW / 2;
+      const halfH = drawH / 2;
+      let drewAnyChild = false;
+      for (let ox = 0; ox < 2; ox++) {
+        for (let oy = 0; oy < 2; oy++) {
+          const cx = ((wrappedX * 2 + ox) % cMax + cMax) % cMax;
+          const cy = ty * 2 + oy;
+          const child = tileCache.get(tileUrl(cz, cx, cy));
+          if (child && child.loaded && !child.error) {
+            ctx.drawImage(child.img, dx + ox * halfW, dy + oy * halfH, halfW + 0.5, halfH + 0.5);
+            drewAnyChild = true;
+          }
+        }
+      }
+      if (drewAnyChild) return true;
+    }
+
+    // 3. Kick off a coarse ancestor fetch so base imagery arrives rapidly
+    if (z > 4) {
+      const pz = Math.max(3, z - 2);
+      const shift = z - pz;
+      const pMax = Math.pow(2, pz);
+      const px = ((wrappedX >> shift) % pMax + pMax) % pMax;
+      const py = ty >> shift;
+      getTile(tileUrl(pz, px, py));
+    }
+    return false;
+  }
+
+  function drawTilesLayer(ctx, cam) {
     const z = clamp(Math.round(cam.zoom), 3, 14);
     const tileScale = Math.pow(2, cam.zoom - z);
     const tilePx = 256 * tileScale;
@@ -1201,20 +1469,52 @@
       for (let ty = minTY; ty <= maxTY; ty++) {
         if (ty < 0 || ty >= maxIndex) continue;
         const wrappedX = ((tx % maxIndex) + maxIndex) % maxIndex;
-        const url = isStreetOverlay
-          ? `https://a.basemaps.cartocdn.com/dark_only_labels/${z}/${wrappedX}/${ty}.png`
-          : `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${wrappedX}`;
+        const url = tileUrl(z, wrappedX, ty);
+        const dx = CANVAS_W / 2 + (tx * 256 - centerWorld.x) * tileScale - 0.35;
+        const dy = CANVAS_H / 2 + (ty * 256 - centerWorld.y) * tileScale - 0.35;
+        const drawSize = tilePx + 0.7;
 
         const tile = getTile(url);
         if (tile.loaded && !tile.error) {
           anyLoaded = true;
-          const dx = CANVAS_W / 2 + (tx * 256 - centerWorld.x) * tileScale;
-          const dy = CANVAS_H / 2 + (ty * 256 - centerWorld.y) * tileScale;
-          ctx.drawImage(tile.img, Math.floor(dx), Math.floor(dy), Math.ceil(tilePx) + 1, Math.ceil(tilePx) + 1);
+          ctx.drawImage(tile.img, dx, dy, drawSize, drawSize);
+        } else if (drawFallbackTile(ctx, z, wrappedX, ty, dx, dy, drawSize, drawSize)) {
+          anyLoaded = true;
         }
       }
     }
     return anyLoaded;
+  }
+
+  function preloadTrackTiles() {
+    if (state.mapMode !== 'satellite' || corsTainted || !state.cameraTrack) return;
+    const track = state.cameraTrack;
+    const totalSamples = track.x.length;
+    if (totalSamples < 2) return;
+
+    // Warm just the center tile at ~10 keyframes so playback starts smoothly without network spam
+    const keyCount = 10;
+    let queued = 0;
+    const maxQueued = 24;
+    for (let k = 0; k < keyCount && queued < maxQueued; k++) {
+      const idx = Math.min(totalSamples - 1, Math.round((k / (keyCount - 1)) * (totalSamples - 1)));
+      const ll = worldToLatLng(track.x[idx], track.y[idx], 0);
+      const z = clamp(Math.round(track.z[idx]), 3, 13);
+      const cw = latLngToWorld(ll.lat, ll.lng, z);
+      const cx = Math.floor(cw.x / 256);
+      const cy = Math.floor(cw.y / 256);
+      const maxIdx = Math.pow(2, z);
+      for (let ox = 0; ox <= 1 && queued < maxQueued; ox++) {
+        const ty = cy;
+        if (ty < 0 || ty >= maxIdx) continue;
+        const wx = ((cx + ox) % maxIdx + maxIdx) % maxIdx;
+        const url = tileUrl(z, wx, ty);
+        if (!tileCache.has(url)) {
+          getTile(url);
+          queued++;
+        }
+      }
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -1235,10 +1535,12 @@
     trips: [],
     chapters: [],
     schedule: [],
+    visitedPlaces: [],
     totalKm: 0,
     totalFlights: 0,
     histogramBins: new Array(120).fill(null),
     overviewCam: { ...INDIA_CENTER },
+    cameraTrack: null,
 
     playing: false,
     playbackSpeed: 1.0,
@@ -1286,6 +1588,7 @@
     guideStepsIOS: document.getElementById('guideStepsIOS'),
     guideStepsAndroid: document.getElementById('guideStepsAndroid'),
     studioControls: document.getElementById('studioControls'),
+    mapStage: document.getElementById('mapStage'),
     stageEmptyOverlay: document.getElementById('stageEmptyOverlay'),
     btnStageSelectFile: document.getElementById('btnStageSelectFile'),
     stageTransportBar: document.getElementById('stageTransportBar'),
@@ -1442,31 +1745,24 @@
   }
 
   function computeOverviewCamera(trips) {
-    if (!trips.length) return { ...INDIA_CENTER };
-    let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180;
+    if (!trips.length) return { ...INDIA_CENTER, rawZoom: INDIA_CENTER.zoom };
+    const allPts = [];
     for (const t of trips) {
-      for (const p of t.pts) {
-        if (p[0] < minLat) minLat = p[0];
-        if (p[0] > maxLat) maxLat = p[0];
-        if (p[1] < minLng) minLng = p[1];
-        if (p[1] > maxLng) maxLng = p[1];
-      }
+      for (const p of t.pts) allPts.push(p);
     }
-    const latSpan = Math.max(1.2, maxLat - minLat);
-    const lngSpan = Math.max(1.2, maxLng - minLng);
-    const zoomLng = Math.log2((360 * 0.72) / lngSpan) + 1.0;
-    const zoomLat = Math.log2((180 * 0.54) / latSpan) + 1.0;
-    return {
-      lat: (minLat + maxLat) / 2,
-      lng: (minLng + maxLng) / 2,
-      zoom: clamp(Math.min(zoomLng, zoomLat), 2.5, 9.5)
-    };
+    return computeBoundsCamera(allPts, {
+      usableW: CANVAS_W * 0.74,
+      usableH: CANVAS_H * 0.44,
+      minZoom: 3.0,
+      maxZoom: 12.8
+    });
   }
 
   function buildSchedule() {
     const activeDur = Math.max(6, state.targetDuration - INTRO_DUR - FINALE_DUR);
     const trips = state.trips;
     state.schedule = [];
+    state.cameraTrack = null;
     state.totalKm = trips.reduce((acc, t) => acc + t.distKm, 0);
     state.totalFlights = trips.filter(t => t.isFlight).length;
     state.overviewCam = computeOverviewCamera(trips);
@@ -1483,23 +1779,52 @@
 
     if (!trips.length) return;
 
-    // Weight each trip duration so flights and longer legs feel cinematic
-    const weights = trips.map(t => (t.isFlight ? 2.4 : clamp(0.6 + Math.log10(1 + t.distKm) * 0.45, 0.5, 1.8)));
-    const totalWeight = weights.reduce((a, b) => a + b, 0);
+    // Give flights balanced cinematic breathing room (scaled by distance) without starving local trips
+    const groundWeights = trips.map(t => {
+      if (t.isFlight) return 0;
+      if (t.distKm >= 80) return clamp(1.4 + Math.log10(1 + t.distKm / 80) * 0.9, 1.4, 2.6);
+      return clamp(0.55 + Math.log10(1 + t.distKm) * 0.45, 0.5, 1.6);
+    });
+    const flightWeights = trips.map(t => t.isFlight ? (0.85 + 0.35 * Math.log10(1 + t.distKm / 300)) : 0);
+    const totalGroundW = groundWeights.reduce((a, b) => a + b, 0);
+    const totalFlightW = flightWeights.reduce((a, b) => a + b, 0);
+    const flightCount = state.totalFlights;
+
+    const targetFlightSecEach = clamp(activeDur * 0.065, 1.3, 2.8);
+    const maxTotalFlightSec = activeDur * 0.42;
+    const desiredFlightSec = flightCount > 0 ? Math.min(flightCount * targetFlightSecEach, maxTotalFlightSec) : 0;
+    const actualFlightSec = totalGroundW > 0 ? desiredFlightSec : activeDur;
+    const totalGroundSec = totalGroundW > 0 ? (activeDur - actualFlightSec) : 0;
 
     let cursor = INTRO_DUR;
     let cumKm = 0;
 
     for (let i = 0; i < trips.length; i++) {
-      const dur = (weights[i] / totalWeight) * activeDur;
+      const dur = trips[i].isFlight
+        ? (totalFlightW > 0 ? (flightWeights[i] / totalFlightW) * actualFlightSec : 0)
+        : (totalGroundW > 0 ? (groundWeights[i] / totalGroundW) * totalGroundSec : 0);
       const startSec = cursor;
       const endSec = cursor + dur;
+      // Precompute zoom-0 world bounding box for fast viewport culling
+      const pts = trips[i].pts;
+      const w0 = latLngToWorld(pts[0][0], pts[0][1], 0);
+      let minX = w0.x, maxX = w0.x, minY = w0.y, maxY = w0.y, prevX = w0.x;
+      for (let pIdx = 1; pIdx < pts.length; pIdx++) {
+        const pw = latLngToWorld(pts[pIdx][0], pts[pIdx][1], 0);
+        const ux = unwrapWorldX(pw.x, prevX);
+        prevX = ux;
+        if (ux < minX) minX = ux;
+        if (ux > maxX) maxX = ux;
+        if (pw.y < minY) minY = pw.y;
+        if (pw.y > maxY) maxY = pw.y;
+      }
       state.schedule.push({
         trip: trips[i],
         startSec,
         endSec,
         cumKmBefore: cumKm,
-        cumKmAfter: cumKm + trips[i].distKm
+        cumKmAfter: cumKm + trips[i].distKm,
+        bounds0: { minX, maxX, minY, maxY }
       });
       cumKm += trips[i].distKm;
       cursor = endSec;
@@ -1514,7 +1839,79 @@
       }
     });
 
+    buildVisitedPlaces();
+    buildCameraTrack();
+    preloadTrackTiles();
     renderSidebarStats();
+  }
+
+  function buildVisitedPlaces() {
+    state.visitedPlaces = [];
+    if (!state.parsedData || !state.schedule.length) return;
+
+    const isAll = state.selectedYear === 'ALL';
+    const yearNum = parseInt(state.selectedYear, 10);
+    const visits = state.parsedData.visits.filter(v => isAll || new Date(v.startMs).getFullYear() === yearNum);
+    if (!visits.length) return;
+
+    // Map a visit timestamp to its approximate timeline second so pins appear as you arrive
+    const sched = state.schedule;
+    function mapMsToSec(ms) {
+      let lo = 0, hi = sched.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (sched[mid].trip.startMs < ms) lo = mid + 1;
+        else hi = mid;
+      }
+      return sched[lo].startSec;
+    }
+
+    // Cluster nearby visits (within 0.6 km, or 1.2 km if same label) so repeated visits become 1 crisp pin
+    const clusters = [];
+    for (let i = 0; i < visits.length; i++) {
+      const v = visits[i];
+      const lat = v.pt[0], lng = v.pt[1];
+      let matched = null;
+      for (let j = 0; j < clusters.length; j++) {
+        const c = clusters[j];
+        const maxKm = (v.name && c.name && v.name.toLowerCase() === c.name.toLowerCase()) ? 1.2 : 0.6;
+        if (Math.abs(c.lat - lat) > 0.02 || Math.abs(c.lng - lng) > 0.02) continue;
+        if (haversineKm(c.lat, c.lng, lat, lng) <= maxKm) {
+          matched = c;
+          break;
+        }
+      }
+      if (matched) {
+        matched.count++;
+        if (!matched.name && v.name) matched.name = v.name;
+        if (v.startMs < matched.firstMs) matched.firstMs = v.startMs;
+      } else {
+        clusters.push({
+          lat,
+          lng,
+          name: v.name || '',
+          count: 1,
+          firstMs: v.startMs
+        });
+      }
+    }
+
+    // Prioritize named JSON locations and most-visited stops; cap at 80 for zero-lag rendering
+    clusters.sort((a, b) => {
+      const aNamed = a.name ? 1 : 0;
+      const bNamed = b.name ? 1 : 0;
+      if (aNamed !== bNamed) return bNamed - aNamed;
+      return b.count - a.count;
+    });
+
+    state.visitedPlaces = clusters.slice(0, 80).map(c => ({
+      lat: c.lat,
+      lng: c.lng,
+      name: c.name,
+      count: c.count,
+      isKeyPlace: c.name === 'Home' || c.name === 'Work' || c.count >= 4,
+      revealSec: mapMsToSec(c.firstMs)
+    }));
   }
 
   function renderSidebarStats() {
@@ -1542,6 +1939,7 @@
       btn.addEventListener('click', () => {
         if (Number.isFinite(ch.startTimeSec)) {
           state.currentTime = ch.startTimeSec;
+          scrollToMapOnMobile();
         }
       });
       ui.chapterList.appendChild(btn);
@@ -1664,8 +2062,12 @@
   // --------------------------------------------------------------------------
   // 11. PLAYBACK, SPEED & MAP MODE CONTROLS
   // --------------------------------------------------------------------------
+  function effectivePlaybackRate() {
+    return state.playbackSpeed * BASE_PLAYBACK_RATE;
+  }
+
   function updateDurationReadout() {
-    const effectiveSec = state.targetDuration / state.playbackSpeed;
+    const effectiveSec = state.targetDuration / effectivePlaybackRate();
     if (ui.timeTotal) ui.timeTotal.textContent = formatTimecode(effectiveSec);
     if (ui.timeSpeedTag) ui.timeSpeedTag.textContent = `@ ${state.playbackSpeed.toFixed(2)}x`;
     if (ui.exportHint) {
@@ -1708,7 +2110,7 @@
 
   function stepTime(deltaSec) {
     if (!state.hasData) return;
-    state.currentTime = clamp(state.currentTime + deltaSec, 0, state.targetDuration);
+    state.currentTime = clamp(state.currentTime + deltaSec * effectivePlaybackRate(), 0, state.targetDuration);
   }
 
   function jumpToChapter(delta) {
@@ -1914,7 +2316,17 @@
     state.currentTime = 0;
     state.playing = true;
     syncPlayButton();
+    scrollToMapOnMobile();
     showToast(`Loaded ${state.selectedYear === 'ALL' ? 'All Years' : state.selectedYear} (${state.trips.length.toLocaleString()} trips)`, 'success');
+  }
+
+  function scrollToMapOnMobile() {
+    if (window.innerWidth >= 1024 || !ui.mapStage || typeof ui.mapStage.scrollIntoView !== 'function') return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        ui.mapStage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
   }
 
   function clearLoadedDataset() {
@@ -1927,6 +2339,8 @@
     state.trips = [];
     state.chapters = [];
     state.schedule = [];
+    state.visitedPlaces = [];
+    state.cameraTrack = null;
     state.totalKm = 0;
     state.totalFlights = 0;
     state.playing = false;
@@ -1940,13 +2354,182 @@
   // --------------------------------------------------------------------------
   // 13. CAMERA INTERPOLATION, MAP BACKDROP & CANVAS RENDERERS
   // --------------------------------------------------------------------------
-  function lerpCam(a, b, t) {
-    const e = easeInOutCubic(clamp(t, 0, 1));
-    return {
-      lat: lerp(a.lat, b.lat, e),
-      lng: lerp(a.lng, b.lng, e),
-      zoom: lerp(a.zoom, b.zoom, e)
-    };
+  function buildCameraTrack() {
+    if (!state.schedule.length || !state.chapters.length) {
+      state.cameraTrack = null;
+      return;
+    }
+
+    const fps = 60;
+    const duration = Math.max(INTRO_DUR + FINALE_DUR + 1, state.targetDuration);
+    const dt = 1 / fps;
+    const N = Math.round(duration * fps) + 1;
+    const finaleStart = duration - FINALE_DUR;
+
+    const rawX = new Float64Array(N);
+    const rawY = new Float64Array(N);
+    const rawZ = new Float64Array(N);
+
+    // Map each trip to its owning chapter & precompute trip-level framing metrics
+    const tripToChapter = new Map();
+    state.chapters.forEach(ch => {
+      ch.worldCam = latLngToWorld(ch.cam.lat, ch.cam.lng, 0);
+      ch.trips.forEach(t => tripToChapter.set(t, ch));
+    });
+
+    const tripMeta = new Map();
+    for (const item of state.schedule) {
+      const t = item.trip;
+      const startW = latLngToWorld(t.pts[0][0], t.pts[0][1], 0);
+      const endRawW = latLngToWorld(t.pts[t.pts.length - 1][0], t.pts[t.pts.length - 1][1], 0);
+      const endW = { x: unwrapWorldX(endRawW.x, startW.x), y: endRawW.y };
+      const bounds = computeBoundsCamera(t.pts, {
+        usableW: CANVAS_W * (t.isFlight ? 0.72 : 0.62),
+        usableH: CANVAS_H * (t.isFlight ? 0.44 : 0.42),
+        minZoom: t.isFlight ? 5.0 : 6.5,
+        maxZoom: t.isFlight ? 8.2 : 13.0
+      });
+      const centerW = latLngToWorld(bounds.lat, bounds.lng, 0);
+      tripMeta.set(t, { startW, endW, centerW, bounds });
+    }
+
+    const firstCh = state.chapters[0];
+    const firstItem = state.schedule[0];
+    const firstTripMeta = tripMeta.get(firstItem.trip);
+    const firstTargetW = firstItem.trip.isFlight
+      ? firstTripMeta.startW
+      : {
+          x: lerp(firstCh.worldCam.x, unwrapWorldX(firstTripMeta.centerW.x, firstCh.worldCam.x), 0.75),
+          y: lerp(firstCh.worldCam.y, firstTripMeta.centerW.y, 0.75)
+        };
+    const firstTargetZ = firstItem.trip.isFlight
+      ? clamp(firstTripMeta.bounds.zoom + 0.8, 5.8, 8.8)
+      : lerp(firstCh.cam.zoom, firstTripMeta.bounds.zoom, 0.75);
+
+    // Gentle intro pull-in (never dives from outer space)
+    const introStartZ = clamp(
+      firstTargetZ - 1.35,
+      Math.max(4.8, state.overviewCam.zoom),
+      Math.max(4.8, firstTargetZ - 0.35)
+    );
+    const overviewW = latLngToWorld(state.overviewCam.lat, state.overviewCam.lng, 0);
+
+    let lastX = firstTargetW.x;
+    let lastActiveX = firstTargetW.x;
+    let lastActiveY = firstTargetW.y;
+    let lastActiveZ = firstTargetZ;
+    let schedIdx = 0;
+
+    for (let i = 0; i < N; i++) {
+      const t = i * dt;
+
+      if (t < INTRO_DUR) {
+        const e = easeInOutCubic(clamp(t / INTRO_DUR, 0, 1));
+        const ux = unwrapWorldX(firstTargetW.x, lastX);
+        rawX[i] = ux;
+        rawY[i] = firstTargetW.y;
+        rawZ[i] = lerp(introStartZ, firstTargetZ, e);
+        lastX = ux;
+        lastActiveX = ux;
+        lastActiveY = rawY[i];
+        lastActiveZ = rawZ[i];
+        continue;
+      }
+
+      if (t >= finaleStart) {
+        const p = easeInOutCubic(clamp((t - finaleStart) / Math.min(2.4, FINALE_DUR * 0.6), 0, 1));
+        const ovX = unwrapWorldX(overviewW.x, lastActiveX);
+        rawX[i] = lerp(lastActiveX, ovX, p);
+        rawY[i] = lerp(lastActiveY, overviewW.y, p);
+        rawZ[i] = lerp(lastActiveZ, state.overviewCam.zoom, p);
+        lastX = rawX[i];
+        continue;
+      }
+
+      while (schedIdx < state.schedule.length - 1 && t > state.schedule[schedIdx].endSec) {
+        schedIdx++;
+      }
+      const item = state.schedule[schedIdx];
+      const trip = item.trip;
+      const ch = tripToChapter.get(trip) || firstCh;
+      const meta = tripMeta.get(trip);
+      const rawProg = clamp((t - item.startSec) / Math.max(0.001, item.endSec - item.startSec), 0, 1);
+      const u = easeTripProgress(rawProg, trip);
+
+      let tx, ty, tz;
+
+      if (trip.isFlight) {
+        // Glide smoothly along the flight path at a comfortable cruising zoom
+        // so ultra-long flights never zoom out into outer space.
+        const sx = unwrapWorldX(meta.startW.x, lastX);
+        const ex = unwrapWorldX(meta.endW.x, sx);
+        const ptX = lerp(sx, ex, u);
+        const ptY = lerp(meta.startW.y, meta.endW.y, u);
+        const midX = (sx + ex) / 2;
+        const midY = (meta.startW.y + meta.endW.y) / 2;
+        // For shorter domestic flights where both ends fit easily, bias slightly toward midpoint
+        const midBlend = clamp((meta.bounds.rawZoom - 5.4) / 2.2, 0, 0.35);
+        tx = lerp(ptX, midX, midBlend);
+        ty = lerp(ptY, midY, midBlend);
+        tz = meta.bounds.zoom;
+      } else if (trip.distKm >= 60) {
+        // Smoothly track along long road/train trips instead of zooming the whole chapter out
+        const headW = samplePolylineWorld(trip.pts, u, lastX);
+        const cx = unwrapWorldX(meta.centerW.x, headW.x);
+        tx = lerp(cx, headW.x, 0.72);
+        ty = lerp(meta.centerW.y, headW.y, 0.72);
+        tz = meta.bounds.zoom;
+      } else {
+        // Short & medium local trips: zoom in cleanly to frame the actual trip and neighborhood
+        const headW = samplePolylineWorld(trip.pts, u, lastX);
+        const cx = unwrapWorldX(meta.centerW.x, lastX);
+        const hx = unwrapWorldX(headW.x, cx);
+        const tripFocusX = lerp(cx, hx, 0.45);
+        const tripFocusY = lerp(meta.centerW.y, headW.y, 0.45);
+        const chX = unwrapWorldX(ch.worldCam.x, tripFocusX);
+        tx = lerp(chX, tripFocusX, 0.80);
+        ty = lerp(ch.worldCam.y, tripFocusY, 0.80);
+        const chDur = Math.max(0.5, (ch.endTimeSec || finaleStart) - (ch.startTimeSec || INTRO_DUR));
+        const chFrac = clamp((t - (ch.startTimeSec || INTRO_DUR)) / chDur, 0, 1);
+        tz = lerp(ch.cam.zoom, meta.bounds.zoom, 0.75) + chFrac * 0.06;
+      }
+
+      tx = unwrapWorldX(tx, lastX);
+      rawX[i] = tx;
+      rawY[i] = ty;
+      rawZ[i] = tz;
+      lastX = tx;
+      lastActiveX = tx;
+      lastActiveY = ty;
+      lastActiveZ = tz;
+    }
+
+    // 1. Zero-phase Gaussian smooth of Mercator position for C-infinity smoothness
+    const smX = gaussianSmooth(rawX, 0.34 * fps);
+    const smY = gaussianSmooth(rawY, 0.34 * fps);
+
+    // 2. Scale-aware pan velocity cap: zoom out gently only as much as needed
+    //    to prevent high-speed horizontal whipping, with a firm cruising zoom floor.
+    const zWithPan = new Float64Array(N);
+    const MAX_SCREEN_PX_SEC = 1450;
+    const MIN_PAN_ZOOM = 4.9;
+    for (let i = 0; i < N; i++) {
+      const i0 = Math.max(0, i - 1);
+      const i1 = Math.min(N - 1, i + 1);
+      const vx = (smX[i1] - smX[i0]) / (Math.max(1, i1 - i0) * dt);
+      const vy = (smY[i1] - smY[i0]) / (Math.max(1, i1 - i0) * dt);
+      const vGeo = Math.hypot(vx, vy);
+      const t = i * dt;
+      const zFloor = t >= finaleStart ? Math.min(MIN_PAN_ZOOM, state.overviewCam.zoom) : MIN_PAN_ZOOM;
+      const panCap = vGeo > 1e-4 ? Math.max(zFloor, Math.log2(MAX_SCREEN_PX_SEC / vGeo)) : 14;
+      zWithPan[i] = Math.min(rawZ[i], panCap);
+    }
+
+    // 3. Slightly wider Gaussian smooth on zoom so zoom-out anticipates acceleration
+    //    and zoom-in settles gracefully as panning slows down.
+    const smZ = gaussianSmooth(zWithPan, 0.44 * fps);
+
+    state.cameraTrack = { fps, duration, x: smX, y: smY, z: smZ };
   }
 
   function getCameraAtTime(t) {
@@ -1954,50 +2537,23 @@
       return { ...INDIA_CENTER };
     }
 
-    const firstCam = state.chapters[0].cam || state.overviewCam;
-    const lastCam = state.chapters[state.chapters.length - 1].cam || state.overviewCam;
-    const finaleStart = state.targetDuration - FINALE_DUR;
-
-    if (t < INTRO_DUR) {
-      const introStart = {
-        lat: state.overviewCam.lat,
-        lng: state.overviewCam.lng,
-        zoom: Math.max(2.2, state.overviewCam.zoom - 0.6)
-      };
-      return lerpCam(introStart, firstCam, t / INTRO_DUR);
+    const track = state.cameraTrack;
+    if (!track || !track.x.length) {
+      return state.chapters[0].cam || state.overviewCam;
     }
 
-    if (t >= finaleStart) {
-      const p = clamp((t - finaleStart) / Math.min(2.2, FINALE_DUR), 0, 1);
-      return lerpCam(lastCam, state.overviewCam, p);
-    }
+    const clampedT = clamp(t, 0, track.duration);
+    const f = clampedT * track.fps;
+    const maxIdx = track.x.length - 1;
+    const i0 = clamp(Math.floor(f), 0, maxIdx);
+    const i1 = Math.min(maxIdx, i0 + 1);
+    const frac = f - i0;
 
-    let activeIdx = 0;
-    for (let i = 0; i < state.chapters.length; i++) {
-      if (Number.isFinite(state.chapters[i].startTimeSec) && t >= state.chapters[i].startTimeSec) {
-        activeIdx = i;
-      }
-    }
-
-    const ch = state.chapters[activeIdx];
-    const prevCam = activeIdx === 0 ? firstCam : (state.chapters[activeIdx - 1].cam || state.overviewCam);
-    const chStart = Number.isFinite(ch.startTimeSec) ? ch.startTimeSec : INTRO_DUR;
-    const chEnd = Number.isFinite(ch.endTimeSec) ? ch.endTimeSec : finaleStart;
-    const chDur = Math.max(0.5, chEnd - chStart);
-    const elapsed = t - chStart;
-    const transDur = Math.min(1.1, chDur * 0.45);
-
-    if (elapsed < transDur && activeIdx > 0) {
-      return lerpCam(prevCam, ch.cam, elapsed / transDur);
-    }
-
-    // Subtle cinematic zoom drift inside the active chapter
-    const drift = clamp(elapsed / chDur, 0, 1) * 0.14;
-    return {
-      lat: ch.cam.lat,
-      lng: ch.cam.lng,
-      zoom: ch.cam.zoom + drift
-    };
+    const wx = lerp(track.x[i0], track.x[i1], frac);
+    const wy = lerp(track.y[i0], track.y[i1], frac);
+    const zoom = lerp(track.z[i0], track.z[i1], frac);
+    const ll = worldToLatLng(wx, wy, 0);
+    return { lat: ll.lat, lng: ll.lng, zoom };
   }
 
   function drawVectorMap(cam) {
@@ -2060,40 +2616,115 @@
       ctx.stroke();
     });
 
-    // City markers & labels based on zoom tier
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    for (let i = 0; i < GAZETTEER.length; i++) {
-      const g = GAZETTEER[i];
-      if (g.tier === 2 && cam.zoom < 5.2) continue;
-      if (g.tier === 3 && cam.zoom < 7.2) continue;
-      const p = projectToCanvas(g.lat, g.lng, cam);
-      if (p.x < -60 || p.x > CANVAS_W + 60 || p.y < 140 || p.y > CANVAS_H - 180) continue;
-
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, g.tier === 1 ? 3.5 : 2.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.font = g.tier === 1 ? '700 18px Inter, sans-serif' : '600 15px Inter, sans-serif';
-      ctx.fillStyle = g.tier === 1 ? 'rgba(203, 213, 225, 0.55)' : 'rgba(148, 163, 184, 0.42)';
-      ctx.fillText(g.label, p.x, p.y - 8);
-    }
     ctx.restore();
   }
 
-  function drawMapBackdrop(cam) {
-    drawVectorMap(cam);
+  function drawMapLabels(cam, t, highContrast = false) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
 
-    if (state.mapMode === 'satellite' && !corsTainted) {
-      const loadedSat = drawTilesLayer(ctx, cam, false);
-      if (loadedSat) {
-        // Dark cinematic tint over satellite imagery for glowing neon contrast
-        ctx.fillStyle = 'rgba(6, 9, 18, 0.48)';
-        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-        drawTilesLayer(ctx, cam, true);
+    const placed = [];
+    const MAX_LABELS = 18;
+    let drawn = 0;
+
+    function tryPlaceLabel(x, y, text, font, fillColor, dotColor, dotR, showHalo) {
+      if (drawn >= MAX_LABELS) return false;
+      if (x < 48 || x > CANVAS_W - 48 || y < 270 || y > CANVAS_H - 330) return false;
+      ctx.font = font;
+      const w = text.length * 10.5 + 18;
+      const h = 28;
+      const x0 = x - w / 2, y0 = y - h - 6, x1 = x + w / 2, y1 = y + 4;
+      for (let i = 0; i < placed.length; i++) {
+        const b = placed[i];
+        if (x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]) return false;
+      }
+      placed.push([x0, y0, x1, y1]);
+      drawn++;
+
+      ctx.fillStyle = dotColor;
+      ctx.beginPath();
+      ctx.arc(x, y, dotR, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (showHalo) {
+        ctx.lineWidth = 4.5;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(6, 8, 15, 0.9)';
+        ctx.strokeText(text, x, y - 9);
+      }
+      ctx.fillStyle = fillColor;
+      ctx.fillText(text, x, y - 9);
+      return true;
+    }
+
+    // 1. User's visited locations from the JSON (prioritized, revealed progressively)
+    if (state.visitedPlaces.length) {
+      for (let i = 0; i < state.visitedPlaces.length; i++) {
+        const vp = state.visitedPlaces[i];
+        if (t + 0.4 < vp.revealSec) continue;
+        const p = projectToCanvas(vp.lat, vp.lng, cam);
+        if (p.x < 32 || p.x > CANVAS_W - 32 || p.y < 260 || p.y > CANVAS_H - 320) continue;
+
+        if (vp.name) {
+          const minZoom = vp.isKeyPlace ? 5.2 : 8.2;
+          if (cam.zoom >= minZoom) {
+            tryPlaceLabel(
+              p.x, p.y, vp.name,
+              vp.isKeyPlace ? '700 18px Inter, sans-serif' : '600 16px Inter, sans-serif',
+              '#e0f2fe',
+              '#22d3ee',
+              vp.isKeyPlace ? 4.5 : 3.5,
+              true
+            );
+          }
+        } else if (cam.zoom >= 9.5) {
+          // Subtle lightweight pin for unnamed JSON stops when zoomed into a city
+          ctx.fillStyle = 'rgba(34, 211, 238, 0.55)';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     }
+
+    // 2. Popular locations (GAZETTEER hubs filtered by zoom tier)
+    for (let i = 0; i < GAZETTEER.length && drawn < MAX_LABELS; i++) {
+      const g = GAZETTEER[i];
+      if (g.tier === 2 && cam.zoom < 5.5) continue;
+      if (g.tier === 3 && cam.zoom < 8.0) continue;
+      const p = projectToCanvas(g.lat, g.lng, cam);
+      tryPlaceLabel(
+        p.x, p.y, g.label,
+        g.tier === 1 ? '700 18px Inter, sans-serif' : '600 15px Inter, sans-serif',
+        highContrast
+          ? (g.tier === 1 ? 'rgba(241, 245, 249, 0.92)' : 'rgba(203, 213, 225, 0.80)')
+          : (g.tier === 1 ? 'rgba(203, 213, 225, 0.65)' : 'rgba(148, 163, 184, 0.48)'),
+        highContrast ? 'rgba(226, 232, 240, 0.85)' : 'rgba(148, 163, 184, 0.55)',
+        g.tier === 1 ? 3.5 : 2.5,
+        highContrast
+      );
+    }
+
+    ctx.restore();
+  }
+
+  function drawMapBackdrop(cam, t) {
+    drawVectorMap(cam);
+
+    let isSatActive = false;
+    if (state.mapMode === 'satellite' && !corsTainted) {
+      const loadedSat = drawTilesLayer(ctx, cam);
+      if (loadedSat) {
+        isSatActive = true;
+        // Dark cinematic tint over satellite imagery for glowing neon contrast
+        ctx.fillStyle = 'rgba(6, 9, 18, 0.46)';
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      }
+    }
+
+    // Lightweight popular + user-visited JSON location labels (zero remote label tile overhead)
+    drawMapLabels(cam, t, isSatActive);
 
     // Top & bottom atmospheric vignettes for crisp HUD readability
     const topVignette = ctx.createLinearGradient(0, 0, 0, 380);
@@ -2120,7 +2751,7 @@
     const cy = my - lift;
 
     const maxU = clamp(progress, 0, 1);
-    const steps = Math.max(12, Math.ceil(64 * maxU));
+    const steps = Math.max(16, Math.ceil(96 * maxU));
 
     ctx.save();
     ctx.beginPath();
@@ -2132,9 +2763,13 @@
       else ctx.lineTo(x, y);
     }
     ctx.strokeStyle = color;
-    ctx.lineWidth = isActive ? 7 : 4;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = isActive ? 22 : 10;
+    ctx.lineWidth = isActive ? 7 : 3.8;
+    if (isActive) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 20;
+    } else {
+      ctx.globalAlpha = 0.72;
+    }
     ctx.setLineDash([16, 10]);
     ctx.stroke();
     ctx.restore();
@@ -2204,11 +2839,15 @@
     }
 
     ctx.strokeStyle = color;
-    ctx.lineWidth = isActive ? 7 : 4.5;
+    ctx.lineWidth = isActive ? 7 : 4.2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.shadowColor = color;
-    ctx.shadowBlur = isActive ? 20 : 8;
+    if (isActive) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 18;
+    } else {
+      ctx.globalAlpha = 0.76;
+    }
     ctx.stroke();
     ctx.restore();
 
@@ -2386,7 +3025,7 @@
 
   function renderFrame(t) {
     const cam = getCameraAtTime(t);
-    drawMapBackdrop(cam);
+    drawMapBackdrop(cam, t);
 
     if (!state.hasData || !state.schedule.length) {
       return;
@@ -2398,26 +3037,43 @@
     let activeHead = null;
     let activeTrip = null;
 
+    // Precompute viewport bounds in zoom-0 world space to cull off-screen completed routes
+    const camW0 = latLngToWorld(cam.lat, cam.lng, 0);
+    const invScale = 1 / Math.pow(2, cam.zoom);
+    const padX = (CANVAS_W * 0.62) * invScale;
+    const padY = (CANVAS_H * 0.62) * invScale;
+    const viewMinY = camW0.y - padY;
+    const viewMaxY = camW0.y + padY;
+
     // Draw all completed & currently active routes sequentially
     for (let i = 0; i < state.schedule.length; i++) {
       const item = state.schedule[i];
       if (t < item.startSec) break;
 
       const isActive = t >= item.startSec && t <= item.endSec;
-      const prog = isActive ? clamp((t - item.startSec) / Math.max(0.001, item.endSec - item.startSec), 0, 1) : 1;
+      const rawProg = isActive ? clamp((t - item.startSec) / Math.max(0.001, item.endSec - item.startSec), 0, 1) : 1;
+      const prog = isActive ? easeTripProgress(rawProg, item.trip) : 1;
+
+      cumKm = item.cumKmBefore + item.trip.distKm * prog;
+      activeDateMs = item.trip.startMs;
+
+      // Fast O(1) viewport culling for completed off-screen trips
+      if (!isActive && item.bounds0) {
+        const b = item.bounds0;
+        if (b.maxY < viewMinY || b.minY > viewMaxY) continue;
+        const bMidX = unwrapWorldX((b.minX + b.maxX) * 0.5, camW0.x);
+        const bHalfW = (b.maxX - b.minX) * 0.5;
+        if (Math.abs(bMidX - camW0.x) > bHalfW + padX) continue;
+      }
 
       if (item.trip.isFlight) {
-        const p1 = projectToCanvas(item.trip.pts[0][0], item.trip.pts[0][1], cam);
-        const p2 = projectToCanvas(item.trip.pts[item.trip.pts.length - 1][0], item.trip.pts[item.trip.pts.length - 1][1], cam);
+        const [p1, p2] = projectPairToCanvas(item.trip.pts[0], item.trip.pts[item.trip.pts.length - 1], cam);
         const head = drawFlightArc(p1, p2, prog, item.trip.color, isActive);
         if (isActive) { activeHead = head; activeTrip = item.trip; }
       } else {
         const head = drawGroundRoute(item.trip.pts, cam, prog, item.trip.color, isActive);
         if (isActive) { activeHead = head; activeTrip = item.trip; }
       }
-
-      cumKm = item.cumKmBefore + item.trip.distKm * prog;
-      activeDateMs = item.trip.startMs;
     }
 
     if (activeHead && activeTrip && activeTrip.distKm >= 1) {
@@ -2598,6 +3254,7 @@
     state.mapMode = 'satellite';
     corsTainted = false;
     syncMapModeButtons();
+    preloadTrackTiles();
   });
   on(ui.btnModeVec, 'click', () => {
     state.mapMode = 'vector';
@@ -2688,7 +3345,7 @@
     state.lastFrameMs = now;
 
     if (state.hasData && state.playing) {
-      state.currentTime += dt * state.playbackSpeed;
+      state.currentTime += dt * effectivePlaybackRate();
       if (state.currentTime >= state.targetDuration) {
         state.currentTime = state.targetDuration;
         if (state.isRecording && state.mediaRecorder && state.mediaRecorder.state === 'recording') {
@@ -2704,13 +3361,13 @@
     if (state.hasData) {
       const pct = clamp(state.currentTime / state.targetDuration, 0, 1);
       ui.scrubber.value = Math.round(pct * 1000);
-      ui.timeCurrent.textContent = formatTimecode(state.currentTime / state.playbackSpeed);
+      ui.timeCurrent.textContent = formatTimecode(state.currentTime / effectivePlaybackRate());
 
       if (state.isRecording) {
         const pctInt = Math.round(pct * 100);
         ui.exportPct.textContent = `${pctInt}%`;
         ui.exportBar.style.width = `${pctInt}%`;
-        const estSec = Math.max(1, Math.round(state.targetDuration / state.playbackSpeed));
+        const estSec = Math.max(1, Math.round(state.targetDuration / effectivePlaybackRate()));
         const activeCh = state.chapters.find(c => state.currentTime >= c.startTimeSec && state.currentTime <= c.endTimeSec);
         const chLabel = state.currentTime < INTRO_DUR
           ? 'Intro'
