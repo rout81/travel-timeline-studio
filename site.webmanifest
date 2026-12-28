@@ -1,0 +1,29 @@
+{
+  "name": "Travel Timeline Studio — Travel Wrapped & 9:16 Reel Generator",
+  "short_name": "Travel Timeline",
+  "description": "Turn your Google Maps Timeline JSON into a Spotify-style Travel Wrapped recap and cinematic 9:16 vertical HD map animation. 100% private and local in your browser.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

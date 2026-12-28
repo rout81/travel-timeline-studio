@@ -247,6 +247,33 @@ test('Performance benchmark: 150,000-record Records.json normalizes & analyzes u
   assert.ok(report.stats.totalDistanceKm.value > 100);
 });
 
+test('SEO assets, metadata, Open Graph, JSON-LD, robots.txt, and sitemap.xml are valid', () => {
+  const rootDir = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  assert.ok(html.includes('<meta name="description"'), 'meta description missing');
+  assert.ok(html.includes('<link rel="canonical" href="https://travel.satyaranjan.me/"'), 'canonical missing');
+  assert.ok(html.includes('property="og:image" content="https://travel.satyaranjan.me/og-image.jpg"'), 'og:image missing');
+  assert.ok(html.includes('name="twitter:card" content="summary_large_image"'), 'twitter:card missing');
+
+  const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(ldMatch, 'JSON-LD script missing');
+  const ld = JSON.parse(ldMatch[1]);
+  assert.ok(Array.isArray(ld['@graph']) && ld['@graph'].length >= 2);
+  assert.ok(ld['@graph'].some(item => item['@type'] === 'WebApplication'));
+  assert.ok(ld['@graph'].some(item => item['@type'] === 'FAQPage' && item.mainEntity.length >= 4));
+
+  for (const asset of ['robots.txt', 'sitemap.xml', 'site.webmanifest', 'favicon.svg', 'og-image.jpg', 'apple-touch-icon.png', 'icon-512.png']) {
+    const p = path.join(rootDir, asset);
+    assert.ok(fs.existsSync(p) && fs.statSync(p).size > 0, `Missing SEO asset: ${asset}`);
+  }
+  const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'site.webmanifest'), 'utf8'));
+  assert.ok(manifest.name && manifest.icons.length >= 2);
+  const robots = fs.readFileSync(path.join(rootDir, 'robots.txt'), 'utf8');
+  assert.ok(robots.includes('Sitemap: https://travel.satyaranjan.me/sitemap.xml'));
+  const sitemap = fs.readFileSync(path.join(rootDir, 'sitemap.xml'), 'utf8');
+  assert.ok(sitemap.includes('<loc>https://travel.satyaranjan.me/</loc>'));
+});
+
 if (process.exitCode) {
   console.error('\nSome tests FAILED.');
   process.exit(1);

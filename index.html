@@ -3,8 +3,112 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Travel Timeline — 9:16 Video Studio</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23090b10'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%2322d3ee' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23f472b6'/%3E%3C/svg%3E" />
+  <title>Travel Timeline Studio — Google Maps Timeline Video &amp; Travel Wrapped</title>
+  <meta name="description" content="Turn your Google Maps Timeline JSON into a Spotify-style Travel Wrapped annual recap and cinematic 9:16 HD map animation. 100% private, free, and runs locally in your browser." />
+  <meta name="keywords" content="Google Maps Timeline, Travel Wrapped, Spotify Wrapped for Google Maps, Location History visualizer, Timeline.json, location-history.json, Records.json, 9:16 travel reel, animated travel map" />
+  <meta name="author" content="Satyaranjan Rout" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="theme-color" content="#090b10" />
+  <link rel="canonical" href="https://travel.satyaranjan.me/" />
+
+  <!-- Icons & Web App Manifest -->
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <link rel="manifest" href="site.webmanifest" />
+
+  <!-- Open Graph / Social Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Travel Timeline Studio" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:url" content="https://travel.satyaranjan.me/" />
+  <meta property="og:title" content="Travel Timeline Studio — Google Maps Timeline Video &amp; Travel Wrapped" />
+  <meta property="og:description" content="Transform your Google Maps Timeline JSON into a personalized Travel Wrapped recap and 9:16 HD animated route video. 100% private — your data never leaves your browser." />
+  <meta property="og:image" content="https://travel.satyaranjan.me/og-image.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Travel Timeline Studio — Google Maps Timeline 9:16 animated route video and Travel Wrapped recap" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Travel Timeline Studio — Google Maps Timeline Video &amp; Travel Wrapped" />
+  <meta name="twitter:description" content="Turn your Google Maps Timeline JSON into a Spotify-style Travel Wrapped recap and 9:16 HD route video — 100% private and browser-based." />
+  <meta name="twitter:image" content="https://travel.satyaranjan.me/og-image.jpg" />
+  <meta name="twitter:image:alt" content="Travel Timeline Studio preview showing an animated travel map and Travel Wrapped stats" />
+
+  <!-- Structured Data (WebApplication + FAQPage) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "Travel Timeline Studio",
+        "alternateName": "Travel Wrapped",
+        "url": "https://travel.satyaranjan.me/",
+        "description": "Free, 100% client-side web studio that turns Google Maps Timeline JSON exports into Spotify-style Travel Wrapped annual recaps and 9:16 (1080x1920) animated travel map videos.",
+        "applicationCategory": "TravelApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires modern browser with HTML5 Canvas and JavaScript",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "image": "https://travel.satyaranjan.me/og-image.jpg",
+        "sameAs": [
+          "https://github.com/rout81/travel-timeline-studio"
+        ],
+        "featureList": [
+          "Travel Wrapped 10-slide Spotify-style annual travel story",
+          "9:16 (1080x1920) vertical HD animated travel map video export",
+          "Supports Android Timeline.json, iOS location-history.json, Legacy Semantic Location History, and Records.json",
+          "Deterministic Travel Personality classification and monthly recap timeline",
+          "100% private browser-side processing with zero uploads or tracking"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Which Google Maps Timeline JSON formats are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Travel Timeline Studio supports modern Android Timeline.json (semanticSegments), modern iPhone location-history.json exports, legacy Google Takeout Semantic Location History (timelineObjects), and legacy Records.json raw GPS exports."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is my Google Maps location history uploaded to a server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. All JSON parsing, Travel Wrapped analytics, map animations, and 1080x1920 video exports run 100% locally inside your web browser. Your Timeline file is never uploaded, stored, or tracked."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What is Travel Wrapped?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Travel Wrapped is a Spotify Wrapped-inspired annual travel recap generated from your Google Maps Timeline, featuring total distance, favorite destinations, a deterministic Travel Personality, monthly breakdowns, shareable PNG cards, and a 9:16 HD recap video."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I export a 9:16 vertical travel video for Reels or Shorts?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Upload or paste your Google Maps Timeline JSON, pick a year and speed, then click Export 9:16 Video in the sidebar or Export Wrapped Video inside Travel Wrapped to record a 1080x1920 vertical video directly in your browser."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
   <link rel="stylesheet" href="css/studio.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -60,6 +164,15 @@
         width: min(100%, 420px);
       }
     }
+
+    /* Compact FAQ accordion in sidebar */
+    .seo-faq summary {
+      list-style: none;
+      cursor: pointer;
+    }
+    .seo-faq summary::-webkit-details-marker { display: none; }
+    .seo-faq details[open] summary .faq-chevron { transform: rotate(180deg); }
+    .seo-faq a:hover { text-decoration: underline; }
   </style>
 </head>
 <body class="min-h-screen bg-studio-bg text-slate-100 antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
@@ -413,6 +526,58 @@
           </div>
 
         </div>
+
+        <!-- SEO-Friendly About & FAQ (Always accessible, compact & collapsible) -->
+        <section aria-label="About Travel Timeline Studio and FAQ" class="seo-faq bg-studio-card/70 border border-studio-border rounded-xl p-3 space-y-2 text-[11px] text-slate-400">
+          <div class="space-y-1">
+            <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-200">About &amp; Travel Wrapped FAQ</h2>
+            <p class="leading-relaxed">
+              Animate your <strong class="text-slate-200">Google Maps Timeline</strong> into a 9:16 HD video or explore a personalized <strong class="text-cyan-300">Travel Wrapped</strong> annual recap—100% locally in your browser.
+            </p>
+          </div>
+          <div class="space-y-2">
+            <details class="rounded-lg bg-studio-bg border border-slate-800 px-3 py-2">
+              <summary class="flex items-center justify-between gap-2 font-semibold text-slate-200">
+                <span>Which Timeline JSON formats are supported?</span>
+                <span class="faq-chevron text-slate-400 transition-transform">▾</span>
+              </summary>
+              <p class="mt-2 leading-relaxed text-slate-400">
+                Supports modern Android <code class="text-cyan-300">Timeline.json</code> (semanticSegments), iPhone <code class="text-cyan-300">location-history.json</code>, legacy Takeout Semantic Location History (<code class="text-cyan-300">timelineObjects</code>), and <code class="text-cyan-300">Records.json</code>.
+              </p>
+            </details>
+            <details class="rounded-lg bg-studio-bg border border-slate-800 px-3 py-2">
+              <summary class="flex items-center justify-between gap-2 font-semibold text-slate-200">
+                <span>Is my location history uploaded to a server?</span>
+                <span class="faq-chevron text-slate-400 transition-transform">▾</span>
+              </summary>
+              <p class="mt-2 leading-relaxed text-slate-400">
+                Never. All parsing, Travel Wrapped analytics, and 1080×1920 video recording run 100% client-side in your browser with zero uploads, databases, or third-party tracking.
+              </p>
+            </details>
+            <details class="rounded-lg bg-studio-bg border border-slate-800 px-3 py-2">
+              <summary class="flex items-center justify-between gap-2 font-semibold text-slate-200">
+                <span>What is Travel Wrapped?</span>
+                <span class="faq-chevron text-slate-400 transition-transform">▾</span>
+              </summary>
+              <p class="mt-2 leading-relaxed text-slate-400">
+                A Spotify Wrapped-style annual travel story featuring total distance, favorite places, a deterministic Travel Personality, monthly breakdowns, shareable PNG cards, and a 9:16 HD video export.
+              </p>
+            </details>
+            <details class="rounded-lg bg-studio-bg border border-slate-800 px-3 py-2">
+              <summary class="flex items-center justify-between gap-2 font-semibold text-slate-200">
+                <span>How do I export a 9:16 video for Reels or Shorts?</span>
+                <span class="faq-chevron text-slate-400 transition-transform">▾</span>
+              </summary>
+              <p class="mt-2 leading-relaxed text-slate-400">
+                Upload or paste your Timeline JSON, choose your year and playback speed, then click Export 9:16 Video or Export Wrapped Video to save a 1080×1920 vertical video directly from your browser.
+              </p>
+            </details>
+          </div>
+          <div class="pt-1 border-t border-slate-800 flex items-center justify-between text-[10px] text-slate-500">
+            <span>100% Private • Offline Analytics</span>
+            <a href="https://github.com/rout81/travel-timeline-studio" target="_blank" rel="noopener noreferrer" class="text-cyan-300 font-semibold">Open Source on GitHub ↗</a>
+          </div>
+        </section>
       </div>
     </aside>
 
@@ -420,7 +585,7 @@
     <main id="mapStage" class="flex-1 flex flex-col items-center justify-center gap-3 p-4 bg-[radial-gradient(ellipse_at_center,_#121826_0%,_#090b10_75%)] relative overflow-hidden">
       <div class="stage-wrapper relative rounded-2xl overflow-hidden shadow-[0_25px_80px_rgba(0,0,0,0.85)] ring-1 ring-white/15 bg-black">
         <!-- True 1080x1920 Native Canvas -->
-        <canvas id="reelCanvas" width="1080" height="1920" class="w-full h-full block relative z-0"></canvas>
+        <canvas id="reelCanvas" width="1080" height="1920" aria-label="Interactive 9:16 Travel Timeline map animation preview" class="w-full h-full block relative z-0"></canvas>
 
         <!-- Empty / Onboarding Stage Overlay (Visible until valid JSON is loaded) -->
         <div id="stageEmptyOverlay" class="absolute inset-0 z-20 pointer-events-auto flex flex-col items-center justify-center p-6 text-center bg-slate-950/60 backdrop-blur-[2px]">
