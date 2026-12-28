@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Travel Timeline — 9:16 Video Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23090b10'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%2322d3ee' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23f472b6'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -249,6 +250,20 @@
             </div>
           </div>
 
+          <!-- Dedicated Travel Wrapped Launch Card -->
+          <button id="btnOpenWrappedSidebar" type="button" class="w-full text-left rounded-xl p-3 bg-gradient-to-r from-cyan-500/20 via-fuchsia-500/20 to-amber-500/20 hover:from-cyan-500/30 hover:via-fuchsia-500/30 hover:to-amber-500/30 border border-fuchsia-400/40 shadow-[0_0_25px_rgba(217,70,239,0.16)] transition group">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-black tracking-wide text-white">✦ Open Travel Wrapped</span>
+                  <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-fuchsia-500/30 text-fuchsia-200 border border-fuchsia-400/40">New</span>
+                </div>
+                <div class="text-[11px] text-slate-300 mt-0.5">Spotify-Wrapped stories, personality, monthly recap &amp; share cards</div>
+              </div>
+              <span class="text-fuchsia-300 group-hover:translate-x-0.5 transition-transform font-bold text-sm shrink-0">→</span>
+            </div>
+          </button>
+
           <!-- Prominent Year Navigator (Defaults to Latest Year + Prev/Next Arrows) -->
           <div class="bg-studio-card border border-studio-border rounded-xl p-3 space-y-2">
             <div class="flex items-center justify-between">
@@ -479,6 +494,8 @@
         <button id="stageSlower" title="Slow Down" class="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-amber-300 text-[11px] font-bold transition">− Slow</button>
         <button id="stageSpeedBadge" title="Click to reset to 1.00x" class="px-2 py-1 rounded-lg bg-cyan-950/70 border border-cyan-500/40 text-cyan-200 font-mono text-[11px] font-bold min-w-[50px] text-center hover:bg-cyan-900/60 transition">1.00x</button>
         <button id="stageFaster" title="Fast Forward" class="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-emerald-300 text-[11px] font-bold transition">+ Fast</button>
+        <div class="w-px h-4 bg-slate-700 mx-0.5"></div>
+        <button id="btnOpenWrappedStage" type="button" title="Open Travel Wrapped Recap" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-cyan-400 via-sky-400 to-fuchsia-400 hover:brightness-110 text-slate-950 text-[11px] font-extrabold transition shadow-[0_0_14px_rgba(217,70,239,0.3)]">✦ Wrapped</button>
       </div>
     </main>
 
@@ -507,6 +524,15 @@
       </div>
     </div>
   </div>
+
+<!-- Travel Wrapped Modular Engine (100% Client-Side) -->
+<script src="js/wrapped/geo-gazetteer.js"></script>
+<script src="js/wrapped/timeline-normalizer.js"></script>
+<script src="js/wrapped/wrapped-analytics.js"></script>
+<script src="js/wrapped/wrapped-insights.js"></script>
+<script src="js/wrapped/wrapped-canvas.js"></script>
+<script src="js/wrapped/wrapped-export.js"></script>
+<script src="js/wrapped/wrapped-ui.js"></script>
 
 <script>
 /**
@@ -678,12 +704,21 @@
   function easeInOutCubic(t) {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   }
-  function easeTripProgress(prog, trip) {
+  function easeTripProgress(prog, trip, liftoffFrac = 0) {
     const p = clamp(prog, 0, 1);
     if (!trip) return p;
+    if (liftoffFrac > 0.01) {
+      if (p <= liftoffFrac) {
+        // Stay anchored at departure point while the camera lifts smoothly off the city
+        return 0;
+      }
+      const cp = clamp((p - liftoffFrac) / Math.max(0.001, 1 - liftoffFrac), 0, 1);
+      return trip.isFlight ? lerp(cp, easeInOutCubic(cp), 0.72) : lerp(cp, easeInOutCubic(cp), 0.55);
+    }
     if (trip.isFlight) return lerp(p, easeInOutCubic(p), 0.65);
-    if (trip.distKm >= 80) return lerp(p, easeInOutCubic(p), 0.35);
-    return p;
+    if (trip.distKm >= 60) return lerp(p, easeInOutCubic(p), 0.45);
+    // Short local trips get smooth ease-in-out so lines unfold slowly & gracefully
+    return lerp(p, easeInOutCubic(p), 0.60);
   }
 
   function isValidLatLng(lat, lng) {
@@ -800,6 +835,23 @@
         acc += arr[idx] * kernel[k + radius];
       }
       out[i] = acc;
+    }
+    return out;
+  }
+
+  function limitZoomRatesForward(arr, dt, maxInPerSec, maxOutPerSec) {
+    const n = arr.length;
+    const out = new Float64Array(arr);
+    const stepIn = maxInPerSec * dt;
+    const stepOut = maxOutPerSec * dt;
+
+    // Strictly causal (forward-only) slew-rate limiter:
+    // Never reaches backwards in time to zoom out before short-distance trips finish,
+    // and strictly caps both zoom-in and zoom-out velocities everywhere.
+    for (let i = 1; i < n; i++) {
+      const prev = out[i - 1];
+      if (out[i] > prev + stepIn) out[i] = prev + stepIn;
+      else if (out[i] < prev - stepOut) out[i] = prev - stepOut;
     }
     return out;
   }
@@ -1366,7 +1418,7 @@
       usableW: CANVAS_W * 0.66,
       usableH: CANVAS_H * 0.46,
       minZoom: 6.5,
-      maxZoom: 13.0
+      maxZoom: 12.6
     });
   }
 
@@ -1523,6 +1575,7 @@
   const state = {
     hasData: false,
     parsedData: null,
+    rawJson: null,
     fileName: '',
     availableYears: [], // sorted ascending, e.g. [2016, 2017, ..., 2026]
     selectedYear: 'ALL',
@@ -1544,6 +1597,7 @@
 
     playing: false,
     playbackSpeed: 1.0,
+    baseRate: BASE_PLAYBACK_RATE,
     currentTime: 0,
     lastFrameMs: 0,
 
@@ -1553,6 +1607,7 @@
 
     // Pending parsed data if user uploaded a file where glitch filter removed all trips
     pendingParsedData: null,
+    pendingRawJson: null,
     pendingFileName: ''
   };
 
@@ -1594,6 +1649,8 @@
     stageTransportBar: document.getElementById('stageTransportBar'),
     datasetTitle: document.getElementById('datasetTitle'),
     datasetMeta: document.getElementById('datasetMeta'),
+    btnOpenWrappedSidebar: document.getElementById('btnOpenWrappedSidebar'),
+    btnOpenWrappedStage: document.getElementById('btnOpenWrappedStage'),
     btnSwapFile: document.getElementById('btnSwapFile'),
     btnClearData: document.getElementById('btnClearData'),
     btnPrevYear: document.getElementById('btnPrevYear'),
@@ -1779,19 +1836,32 @@
 
     if (!trips.length) return;
 
-    // Give flights balanced cinematic breathing room (scaled by distance) without starving local trips
+    // Adapt base playback pace smoothly for denser trip counts so short local lines
+    // draw calmly instead of zipping by, while flights keep a steady liftoff + cruise pace.
+    const groundCount = trips.length - state.totalFlights;
+    state.baseRate = groundCount > 16
+      ? clamp(BASE_PLAYBACK_RATE - ((groundCount - 16) / 95) * 0.37, 0.38, BASE_PLAYBACK_RATE)
+      : BASE_PLAYBACK_RATE;
+
+    // Relative pacing: shorter distances get MORE relative time so local lines draw noticeably slower,
+    // while longer road trips and flights keep their crisp cinematic pace.
     const groundWeights = trips.map(t => {
       if (t.isFlight) return 0;
-      if (t.distKm >= 80) return clamp(1.4 + Math.log10(1 + t.distKm / 80) * 0.9, 1.4, 2.6);
-      return clamp(0.55 + Math.log10(1 + t.distKm) * 0.45, 0.5, 1.6);
+      const detailBonus = t.pts.length > 6 ? 0.22 : 0;
+      if (t.distKm < 5) return 2.20 + detailBonus;
+      if (t.distKm < 20) return 1.75 + detailBonus;
+      if (t.distKm < 60) return 1.25 + detailBonus;
+      return 0.95 + detailBonus;
     });
-    const flightWeights = trips.map(t => t.isFlight ? (0.85 + 0.35 * Math.log10(1 + t.distKm / 300)) : 0);
+    const flightWeights = trips.map(t => t.isFlight ? (0.90 + 0.30 * Math.log10(1 + t.distKm / 300)) : 0);
     const totalGroundW = groundWeights.reduce((a, b) => a + b, 0);
     const totalFlightW = flightWeights.reduce((a, b) => a + b, 0);
     const flightCount = state.totalFlights;
 
-    const targetFlightSecEach = clamp(activeDur * 0.065, 1.3, 2.8);
-    const maxTotalFlightSec = activeDur * 0.42;
+    // Give each flight enough wall-clock time for a smooth liftoff (~2.1s) + cruise (~2.1s)
+    // while capping total flight share so local/short trips keep >= 62% of the timeline.
+    const targetFlightSecEach = clamp(4.1 * state.baseRate, 1.55, 3.1);
+    const maxTotalFlightSec = activeDur * 0.38;
     const desiredFlightSec = flightCount > 0 ? Math.min(flightCount * targetFlightSecEach, maxTotalFlightSec) : 0;
     const actualFlightSec = totalGroundW > 0 ? desiredFlightSec : activeDur;
     const totalGroundSec = totalGroundW > 0 ? (activeDur - actualFlightSec) : 0;
@@ -1822,6 +1892,7 @@
         trip: trips[i],
         startSec,
         endSec,
+        liftoffFrac: 0,
         cumKmBefore: cumKm,
         cumKmAfter: cumKm + trips[i].distKm,
         bounds0: { minX, maxX, minY, maxY }
@@ -1842,6 +1913,7 @@
     buildVisitedPlaces();
     buildCameraTrack();
     preloadTrackTiles();
+    updateDurationReadout();
     renderSidebarStats();
   }
 
@@ -2043,6 +2115,7 @@
       state.selectedYear = targetYear;
       ui.yearSelect.value = targetYear;
       rebuildFromCurrentData();
+      if (window.TravelWrappedApp) window.TravelWrappedApp.setSelectedYear(targetYear);
       state.currentTime = 0;
       state.playing = true;
       syncPlayButton();
@@ -2063,7 +2136,7 @@
   // 11. PLAYBACK, SPEED & MAP MODE CONTROLS
   // --------------------------------------------------------------------------
   function effectivePlaybackRate() {
-    return state.playbackSpeed * BASE_PLAYBACK_RATE;
+    return state.playbackSpeed * (state.baseRate || BASE_PLAYBACK_RATE);
   }
 
   function updateDurationReadout() {
@@ -2218,6 +2291,7 @@
 
         if (tripsAllFiltered.length === 0 && state.glitchFilter) {
           state.pendingParsedData = parsed;
+          state.pendingRawJson = json;
           state.pendingFileName = sourceName;
           throw {
             code: 'ALL_FILTERED',
@@ -2228,7 +2302,7 @@
           };
         }
 
-        commitLoadedDataset(parsed, sourceName);
+        commitLoadedDataset(parsed, sourceName, json);
       } catch (err) {
         setLoading(false);
         if (err && err.title) {
@@ -2278,12 +2352,14 @@
     reader.readAsText(file);
   }
 
-  function commitLoadedDataset(parsed, fileName) {
+  function commitLoadedDataset(parsed, fileName, rawJson = null) {
     state.parsedData = parsed;
+    if (rawJson) state.rawJson = rawJson;
     state.fileName = fileName;
     state.hasData = true;
     state.guideManualOpen = false;
     state.pendingParsedData = null;
+    state.pendingRawJson = null;
     state.pendingFileName = '';
 
     populateYearSelector(parsed);
@@ -2306,6 +2382,16 @@
       state.selectedYear = 'ALL';
       ui.yearSelect.value = 'ALL';
       rebuildFromCurrentData();
+    }
+
+    if (window.TravelWrappedApp && state.rawJson) {
+      window.TravelWrappedApp.setTimelineData(state.rawJson, {
+        selectedYear: state.selectedYear,
+        glitchFilter: state.glitchFilter,
+        availableYears: state.availableYears,
+        customHandle: state.customHandle,
+        onToast: showToast
+      });
     }
 
     setLoading(false);
@@ -2335,7 +2421,9 @@
     }
     state.hasData = false;
     state.parsedData = null;
+    state.rawJson = null;
     state.fileName = '';
+    if (window.TravelWrappedApp) window.TravelWrappedApp.clearData();
     state.trips = [];
     state.chapters = [];
     state.schedule = [];
@@ -2378,7 +2466,11 @@
     });
 
     const tripMeta = new Map();
-    for (const item of state.schedule) {
+    const isShortOnlyTimeline = !state.trips.some(t => t.isFlight || t.distKm >= 25);
+    const maxLocalZoom = isShortOnlyTimeline ? 12.8 : 12.4;
+
+    for (let idx = 0; idx < state.schedule.length; idx++) {
+      const item = state.schedule[idx];
       const t = item.trip;
       const startW = latLngToWorld(t.pts[0][0], t.pts[0][1], 0);
       const endRawW = latLngToWorld(t.pts[t.pts.length - 1][0], t.pts[t.pts.length - 1][1], 0);
@@ -2387,10 +2479,35 @@
         usableW: CANVAS_W * (t.isFlight ? 0.72 : 0.62),
         usableH: CANVAS_H * (t.isFlight ? 0.44 : 0.42),
         minZoom: t.isFlight ? 5.0 : 6.5,
-        maxZoom: t.isFlight ? 8.2 : 13.0
+        maxZoom: t.isFlight ? 8.2 : maxLocalZoom
       });
       const centerW = latLngToWorld(bounds.lat, bounds.lng, 0);
-      tripMeta.set(t, { startW, endW, centerW, bounds });
+
+      // Determine liftoff breath: when departing from a zoomed-in local stay into a flight or long leg,
+      // size liftoff so the camera finishes zooming out at a calm <= 2.35 wall-clock lvl/s BEFORE
+      // the airplane launches across the map — zero premature zoom-out during previous short trips!
+      const prevItem = idx > 0 ? state.schedule[idx - 1] : null;
+      const prevMeta = prevItem ? tripMeta.get(prevItem.trip) : null;
+      const prevZ = prevMeta ? prevMeta.targetZ : bounds.zoom;
+      const ch = tripToChapter.get(t);
+      const targetZ = t.isFlight
+        ? bounds.zoom
+        : (t.distKm >= 60 ? bounds.zoom : clamp(lerp(ch ? ch.cam.zoom : bounds.zoom, bounds.zoom, 0.65), 6.5, maxLocalZoom));
+
+      const itemDur = Math.max(0.05, item.endSec - item.startSec);
+      const rate = state.baseRate || BASE_PLAYBACK_RATE;
+      const itemWallSec = itemDur / rate;
+      let liftoffFrac = 0;
+      const zoomDrop = prevZ - targetZ;
+      if (t.isFlight && zoomDrop > 1.0) {
+        const neededLiftoffWall = zoomDrop / 2.20;
+        liftoffFrac = clamp(neededLiftoffWall / itemWallSec, 0.28, 0.68);
+      } else if (!t.isFlight && t.distKm >= 60 && zoomDrop > 1.0) {
+        const neededLiftoffWall = zoomDrop / 2.15;
+        liftoffFrac = clamp(neededLiftoffWall / itemWallSec, 0.14, 0.38);
+      }
+      item.liftoffFrac = liftoffFrac;
+      tripMeta.set(t, { startW, endW, centerW, bounds, targetZ, prevZ });
     }
 
     const firstCh = state.chapters[0];
@@ -2399,18 +2516,18 @@
     const firstTargetW = firstItem.trip.isFlight
       ? firstTripMeta.startW
       : {
-          x: lerp(firstCh.worldCam.x, unwrapWorldX(firstTripMeta.centerW.x, firstCh.worldCam.x), 0.75),
-          y: lerp(firstCh.worldCam.y, firstTripMeta.centerW.y, 0.75)
+          x: lerp(firstCh.worldCam.x, unwrapWorldX(firstTripMeta.centerW.x, firstCh.worldCam.x), 0.72),
+          y: lerp(firstCh.worldCam.y, firstTripMeta.centerW.y, 0.72)
         };
     const firstTargetZ = firstItem.trip.isFlight
-      ? clamp(firstTripMeta.bounds.zoom + 0.8, 5.8, 8.8)
-      : lerp(firstCh.cam.zoom, firstTripMeta.bounds.zoom, 0.75);
+      ? clamp(firstTripMeta.bounds.zoom + 0.7, 5.8, 8.6)
+      : firstTripMeta.targetZ;
 
     // Gentle intro pull-in (never dives from outer space)
     const introStartZ = clamp(
-      firstTargetZ - 1.35,
+      firstTargetZ - 1.15,
       Math.max(4.8, state.overviewCam.zoom),
-      Math.max(4.8, firstTargetZ - 0.35)
+      Math.max(4.8, firstTargetZ - 0.3)
     );
     const overviewW = latLngToWorld(state.overviewCam.lat, state.overviewCam.lng, 0);
 
@@ -2437,11 +2554,20 @@
       }
 
       if (t >= finaleStart) {
-        const p = easeInOutCubic(clamp((t - finaleStart) / Math.min(2.4, FINALE_DUR * 0.6), 0, 1));
+        const finaleElapsed = t - finaleStart;
+        const maxOutTimeline = 2.25 / (state.baseRate || BASE_PLAYBACK_RATE);
+        const dZ = Math.max(0, lastActiveZ - state.overviewCam.zoom);
+        const finaleZoomDur = clamp(dZ / Math.max(1.2, maxOutTimeline), 1.6, Math.max(1.6, FINALE_DUR - 0.4));
+        const linP = clamp(finaleElapsed / finaleZoomDur, 0, 1);
+        const curZ = lerp(lastActiveZ, state.overviewCam.zoom, linP);
+        // Scale-invariant horizontal pan locked to the exact rate-limited zoom curve
+        const pp = dZ > 0.25
+          ? clamp((Math.pow(2, lastActiveZ - curZ) - 1) / (Math.pow(2, dZ) - 1), 0, 1)
+          : easeInOutCubic(linP);
         const ovX = unwrapWorldX(overviewW.x, lastActiveX);
-        rawX[i] = lerp(lastActiveX, ovX, p);
-        rawY[i] = lerp(lastActiveY, overviewW.y, p);
-        rawZ[i] = lerp(lastActiveZ, state.overviewCam.zoom, p);
+        rawX[i] = lerp(lastActiveX, ovX, pp);
+        rawY[i] = lerp(lastActiveY, overviewW.y, pp);
+        rawZ[i] = curZ;
         lastX = rawX[i];
         continue;
       }
@@ -2454,44 +2580,60 @@
       const ch = tripToChapter.get(trip) || firstCh;
       const meta = tripMeta.get(trip);
       const rawProg = clamp((t - item.startSec) / Math.max(0.001, item.endSec - item.startSec), 0, 1);
-      const u = easeTripProgress(rawProg, trip);
+      const lf = item.liftoffFrac || 0;
+      const u = easeTripProgress(rawProg, trip, lf);
 
       let tx, ty, tz;
 
       if (trip.isFlight) {
-        // Glide smoothly along the flight path at a comfortable cruising zoom
-        // so ultra-long flights never zoom out into outer space.
         const sx = unwrapWorldX(meta.startW.x, lastX);
         const ex = unwrapWorldX(meta.endW.x, sx);
         const ptX = lerp(sx, ex, u);
         const ptY = lerp(meta.startW.y, meta.endW.y, u);
         const midX = (sx + ex) / 2;
         const midY = (meta.startW.y + meta.endW.y) / 2;
-        // For shorter domestic flights where both ends fit easily, bias slightly toward midpoint
         const midBlend = clamp((meta.bounds.rawZoom - 5.4) / 2.2, 0, 0.35);
-        tx = lerp(ptX, midX, midBlend);
-        ty = lerp(ptY, midY, midBlend);
-        tz = meta.bounds.zoom;
+
+        if (lf > 0.01 && rawProg < lf) {
+          // Pure smooth liftoff above departure point (linear ramp matches rate cap, Gaussian rounds corners)
+          const lp = rawProg / lf;
+          tx = sx;
+          ty = meta.startW.y;
+          tz = lerp(meta.prevZ, meta.targetZ, lp);
+        } else {
+          const cruiseProg = lf > 0.01 ? clamp((rawProg - lf) / Math.max(0.001, 1 - lf), 0, 1) : rawProg;
+          const blendRamp = midBlend * Math.sin(Math.PI * cruiseProg);
+          tx = lerp(ptX, midX, blendRamp);
+          ty = lerp(ptY, midY, blendRamp);
+          tz = meta.targetZ;
+        }
       } else if (trip.distKm >= 60) {
-        // Smoothly track along long road/train trips instead of zooming the whole chapter out
         const headW = samplePolylineWorld(trip.pts, u, lastX);
         const cx = unwrapWorldX(meta.centerW.x, headW.x);
-        tx = lerp(cx, headW.x, 0.72);
-        ty = lerp(meta.centerW.y, headW.y, 0.72);
-        tz = meta.bounds.zoom;
+        if (lf > 0.01 && rawProg < lf) {
+          const lp = easeInOutCubic(rawProg / lf);
+          const sx = unwrapWorldX(meta.startW.x, lastX);
+          tx = lerp(sx, headW.x, 0.25);
+          ty = lerp(meta.startW.y, headW.y, 0.25);
+          tz = lerp(meta.prevZ, meta.targetZ, lp);
+        } else {
+          tx = lerp(cx, headW.x, 0.72);
+          ty = lerp(meta.centerW.y, headW.y, 0.72);
+          tz = meta.targetZ;
+        }
       } else {
-        // Short & medium local trips: zoom in cleanly to frame the actual trip and neighborhood
+        // Short & medium local trips: stay zoomed in smoothly until the trip completes
         const headW = samplePolylineWorld(trip.pts, u, lastX);
         const cx = unwrapWorldX(meta.centerW.x, lastX);
         const hx = unwrapWorldX(headW.x, cx);
-        const tripFocusX = lerp(cx, hx, 0.45);
-        const tripFocusY = lerp(meta.centerW.y, headW.y, 0.45);
+        const tripFocusX = lerp(cx, hx, 0.42);
+        const tripFocusY = lerp(meta.centerW.y, headW.y, 0.42);
         const chX = unwrapWorldX(ch.worldCam.x, tripFocusX);
-        tx = lerp(chX, tripFocusX, 0.80);
-        ty = lerp(ch.worldCam.y, tripFocusY, 0.80);
+        tx = lerp(chX, tripFocusX, 0.76);
+        ty = lerp(ch.worldCam.y, tripFocusY, 0.76);
         const chDur = Math.max(0.5, (ch.endTimeSec || finaleStart) - (ch.startTimeSec || INTRO_DUR));
         const chFrac = clamp((t - (ch.startTimeSec || INTRO_DUR)) / chDur, 0, 1);
-        tz = lerp(ch.cam.zoom, meta.bounds.zoom, 0.75) + chFrac * 0.06;
+        tz = meta.targetZ + chFrac * 0.04;
       }
 
       tx = unwrapWorldX(tx, lastX);
@@ -2504,30 +2646,36 @@
       lastActiveZ = tz;
     }
 
-    // 1. Zero-phase Gaussian smooth of Mercator position for C-infinity smoothness
-    const smX = gaussianSmooth(rawX, 0.34 * fps);
-    const smY = gaussianSmooth(rawY, 0.34 * fps);
+    // 1. Tight Gaussian smooth of Mercator position (won't bleed flight pans backwards into short trips)
+    const smX = gaussianSmooth(rawX, 0.22 * fps);
+    const smY = gaussianSmooth(rawY, 0.22 * fps);
 
-    // 2. Scale-aware pan velocity cap: zoom out gently only as much as needed
-    //    to prevent high-speed horizontal whipping, with a firm cruising zoom floor.
+    // 2. Scale-aware pan velocity cap (protects against horizontal whipping without premature zoom-out)
     const zWithPan = new Float64Array(N);
-    const MAX_SCREEN_PX_SEC = 1450;
-    const MIN_PAN_ZOOM = 4.9;
+    const MAX_SCREEN_PX_SEC = 1350;
+    const MIN_PAN_ZOOM = 5.0;
+    const finaleIdx = clamp(Math.round(finaleStart * fps), 1, N - 1);
     for (let i = 0; i < N; i++) {
       const i0 = Math.max(0, i - 1);
       const i1 = Math.min(N - 1, i + 1);
       const vx = (smX[i1] - smX[i0]) / (Math.max(1, i1 - i0) * dt);
       const vy = (smY[i1] - smY[i0]) / (Math.max(1, i1 - i0) * dt);
       const vGeo = Math.hypot(vx, vy);
-      const t = i * dt;
-      const zFloor = t >= finaleStart ? Math.min(MIN_PAN_ZOOM, state.overviewCam.zoom) : MIN_PAN_ZOOM;
+      const zFloor = i >= finaleIdx ? Math.min(MIN_PAN_ZOOM, state.overviewCam.zoom) : MIN_PAN_ZOOM;
       const panCap = vGeo > 1e-4 ? Math.max(zFloor, Math.log2(MAX_SCREEN_PX_SEC / vGeo)) : 14;
       zWithPan[i] = Math.min(rawZ[i], panCap);
     }
 
-    // 3. Slightly wider Gaussian smooth on zoom so zoom-out anticipates acceleration
-    //    and zoom-in settles gracefully as panning slows down.
-    const smZ = gaussianSmooth(zWithPan, 0.44 * fps);
+    // 3. Strictly forward-only asymmetric slew-rate limiter calibrated in wall-clock speed at 1.00x:
+    //    - Zoom-IN  <= 1.55 wall-clock lvl/s (calm, unhurried glide into every destination)
+    //    - Zoom-OUT <= 2.35 wall-clock lvl/s (smooth liftoff ONLY after short trips finish, reaching cruise before flight launch)
+    const rate = state.baseRate || BASE_PLAYBACK_RATE;
+    const maxInTimeline = 1.55 / rate;
+    const maxOutTimeline = 2.35 / rate;
+    const zLimited = limitZoomRatesForward(zWithPan, dt, maxInTimeline, maxOutTimeline);
+
+    // 4. Light Gaussian polish (0.14s) softens transitions into C-infinity curves without bleeding early
+    const smZ = gaussianSmooth(zLimited, 0.14 * fps);
 
     state.cameraTrack = { fps, duration, x: smX, y: smY, z: smZ };
   }
@@ -2839,7 +2987,7 @@
     }
 
     ctx.strokeStyle = color;
-    ctx.lineWidth = isActive ? 7 : 4.2;
+    ctx.lineWidth = isActive ? clamp(totalLen * 0.035, 4.5, 7) : clamp(totalLen * 0.024, 2.8, 4.2);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     if (isActive) {
@@ -2855,9 +3003,9 @@
       ctx.save();
       ctx.fillStyle = '#ffffff';
       ctx.shadowColor = color;
-      ctx.shadowBlur = 24;
+      ctx.shadowBlur = 22;
       ctx.beginPath();
-      ctx.arc(head.x, head.y, 9, 0, Math.PI * 2);
+      ctx.arc(head.x, head.y, clamp(totalLen * 0.045, 6.2, 9), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -3052,7 +3200,7 @@
 
       const isActive = t >= item.startSec && t <= item.endSec;
       const rawProg = isActive ? clamp((t - item.startSec) / Math.max(0.001, item.endSec - item.startSec), 0, 1) : 1;
-      const prog = isActive ? easeTripProgress(rawProg, item.trip) : 1;
+      const prog = isActive ? easeTripProgress(rawProg, item.trip, item.liftoffFrac || 0) : 1;
 
       cumKm = item.cumKmBefore + item.trip.distKm * prog;
       activeDateMs = item.trip.startMs;
@@ -3215,9 +3363,22 @@
     state.glitchFilter = false;
     if (ui.toggleGlitch) ui.toggleGlitch.checked = false;
     if (state.pendingParsedData) {
-      commitLoadedDataset(state.pendingParsedData, state.pendingFileName || 'Timeline.json');
+      commitLoadedDataset(state.pendingParsedData, state.pendingFileName || 'Timeline.json', state.pendingRawJson);
     }
   });
+
+  function launchTravelWrapped() {
+    if (!state.hasData || !window.TravelWrappedApp) return;
+    if (state.playing) {
+      state.playing = false;
+      syncPlayButton();
+    }
+    window.TravelWrappedApp.setSelectedYear(state.selectedYear);
+    window.TravelWrappedApp.setCustomHandle(state.customHandle);
+    window.TravelWrappedApp.open();
+  }
+  on(ui.btnOpenWrappedSidebar, 'click', launchTravelWrapped);
+  on(ui.btnOpenWrappedStage, 'click', launchTravelWrapped);
 
   on(ui.btnToggleExportGuide, 'click', () => {
     state.guideManualOpen = !state.guideManualOpen;
@@ -3238,6 +3399,7 @@
   on(ui.yearSelect, 'change', e => {
     state.selectedYear = e.target.value;
     rebuildFromCurrentData();
+    if (window.TravelWrappedApp) window.TravelWrappedApp.setSelectedYear(state.selectedYear);
     state.currentTime = 0;
     state.playing = true;
     syncPlayButton();
@@ -3264,10 +3426,12 @@
   on(ui.toggleGlitch, 'change', e => {
     state.glitchFilter = !!e.target.checked;
     rebuildFromCurrentData();
+    if (window.TravelWrappedApp) window.TravelWrappedApp.setGlitchFilter(state.glitchFilter);
   });
 
   on(ui.handleInput, 'input', e => {
     state.customHandle = e.target.value.trim();
+    if (window.TravelWrappedApp) window.TravelWrappedApp.setCustomHandle(state.customHandle);
   });
 
   on(ui.btnPlayPause, 'click', togglePlayPause);
@@ -3312,6 +3476,8 @@
   // Keyboard shortcuts (active only when timeline is loaded and not typing in inputs)
   window.addEventListener('keydown', e => {
     if (!state.hasData) return;
+    const wrappedModal = document.getElementById('travelWrappedModal');
+    if (wrappedModal && !wrappedModal.classList.contains('hidden')) return;
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 

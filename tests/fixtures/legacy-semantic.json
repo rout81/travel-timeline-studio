@@ -1,0 +1,47 @@
+{
+  "timelineObjects": [
+    {
+      "placeVisit": {
+        "location": {
+          "latitudeE7": 515074000,
+          "longitudeE7": -1278000,
+          "placeId": "ChIJHomeLon",
+          "name": "Shoreditch Flat",
+          "address": "Redchurch St, Shoreditch, London E2 7DP, United Kingdom",
+          "semanticType": "TYPE_HOME"
+        },
+        "duration": {
+          "startTimestamp": "2025-04-04T22:00:00+01:00",
+          "endTimestamp": "2025-04-05T09:00:00+01:00"
+        }
+      }
+    },
+    {
+      "activitySegment": {
+        "startLocation": { "latitudeE7": 515074000, "longitudeE7": -1278000 },
+        "endLocation": { "latitudeE7": 488566000, "longitudeE7": 23522000 },
+        "duration": {
+          "startTimestamp": "2025-04-05T09:00:00+01:00",
+          "endTimestamp": "2025-04-05T11:30:00+01:00"
+        },
+        "distance": 345000,
+        "activityType": "IN_TRAIN"
+      }
+    },
+    {
+      "placeVisit": {
+        "location": {
+          "latitudeE7": 488566000,
+          "longitudeE7": 23522000,
+          "placeId": "ChIJParisCafe",
+          "name": "Café de Flore",
+          "address": "172 Bd Saint-Germain, Saint-Germain, Paris 75006, France"
+        },
+        "duration": {
+          "startTimestamp": "2025-04-05T12:00:00+02:00",
+          "endTimestamp": "2025-04-07T16:00:00+02:00"
+        }
+      }
+    }
+  ]
+}

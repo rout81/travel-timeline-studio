@@ -8,7 +8,8 @@ A single-file, zero-backend **9:16 vertical HD (1080×1920) video studio** that 
 
 ## Features
 
-- **Single-File App:** Everything lives in [`index.html`](index.html) — no build step, dependencies, or server required.
+- **Zero-Build Static App:** Works directly from [`index.html`](index.html) + modular `js/wrapped/*.js` scripts — no build step, bundler, or backend server required.
+- **Travel Wrapped (Spotify-Wrapped-Style Annual Recap):** Full-screen mobile-first 10-card vertical story experience with 14 measured/inferred travel stats, spatial place clustering, deterministic 8-archetype Travel Personality scoring, playful conditional insights, interactive 12-month recap explorer, PNG card download, social summary sharing, and 1080×1920 9:16 Wrapped video export — all computed locally in a Web Worker.
 - **Broad Google Maps Format Support:**
   - Modern on-device exports (`location-history.json`, `Timeline.json`, `semanticSegments` or top-level arrays)
   - Legacy Google Takeout Semantic Location History (`timelineObjects`)
@@ -19,7 +20,7 @@ A single-file, zero-backend **9:16 vertical HD (1080×1920) video studio** that 
   - **Missing Flight Bridging** automatically detects large location gaps (`> 250 km`) and animates them as curved flight arcs.
 - **Automatic Chaptering & Year Navigation:** Groups trips chronologically into color-coded regional chapters and defaults to your latest available year, with quick `◀ / ▶` year switching and an **All Years** view.
 - **Two Map Renderers:**
-  - **Satellite** — Dark-tinted ArcGIS World Imagery with CartoDB dark labels.
+  - **Satellite** — Dark-tinted ArcGIS World Imagery with lightweight canvas labels for popular hubs and your visited JSON locations (zero external label-tile overhead).
   - **Vector Dark** — Pure canvas dark-mode map with graticule grid, regional outlines, and city labels (works offline and avoids tile CORS restrictions).
 - **Full Playback Studio:** Timeline scrubber with chapter markers, chapter jump buttons, variable playback speed (`0.25x` to `4.00x`), configurable reel durations (`25s`, `35s`, `45s`, `60s`), and an optional social handle watermark.
 - **1-Click 9:16 Video Export:** Captures the native `1080×1920` canvas at `30 fps` (`8 Mbps`) via the browser's `MediaRecorder` API as `.mp4` (or `.webm` depending on browser codec support).
@@ -127,5 +128,6 @@ Active whenever a timeline is loaded (and focus is not inside a text field):
 - Pure HTML5 Canvas (`1080×1920` native rendering)
 - Vanilla JavaScript (zero build tools, zero npm dependencies)
 - [Tailwind CSS CDN](https://cdn.tailwindcss.com) & [Inter](https://fonts.google.com/specimen/Inter) font for the studio interface
-- ArcGIS World Imagery & CartoDB dark label tiles (optional, for Satellite mode)
+- ArcGIS World Imagery tiles (optional, for Satellite mode)
 - Browser `MediaRecorder` + `canvas.captureStream(30)` API for local video capture
+- Automated test suite: run `node tests/wrapped.test.js` (zero npm dependencies)

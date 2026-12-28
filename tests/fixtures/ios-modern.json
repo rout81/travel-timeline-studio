@@ -1,0 +1,46 @@
+[
+  {
+    "startTime": "2025-03-01T08:00:00-08:00",
+    "endTime": "2025-03-01T08:30:00-08:00",
+    "activity": {
+      "start": "geo:37.7749,-122.4194",
+      "end": "geo:37.7897,-122.4014",
+      "distanceMeters": 2400,
+      "topCandidate": { "type": "walking" }
+    }
+  },
+  {
+    "startTime": "2025-03-01T08:30:00-08:00",
+    "endTime": "2025-03-01T12:00:00-08:00",
+    "visit": {
+      "topCandidate": {
+        "placeLocation": "geo:37.7897,-122.4014",
+        "semanticType": "UNKNOWN"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-01T22:15:00-08:00",
+    "endTime": "2025-03-01T22:45:00-08:00",
+    "activity": {
+      "start": "geo:37.7897,-122.4014",
+      "end": "geo:37.7599,-122.4148",
+      "distanceMeters": 3800,
+      "topCandidate": { "type": "cycling" }
+    }
+  },
+  {
+    "startTime": "2025-03-01T22:15:00-08:00",
+    "endTime": "2025-03-01T22:45:00-08:00",
+    "activity": {
+      "start": "geo:37.7897,-122.4014",
+      "end": "geo:37.7599,-122.4148",
+      "distanceMeters": 3800,
+      "topCandidate": { "type": "cycling" }
+    }
+  },
+  {
+    "startTime": "invalid-date",
+    "activity": { "start": "geo:0,0", "end": "bad" }
+  }
+]

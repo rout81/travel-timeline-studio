@@ -1,0 +1,95 @@
+{
+  "userLocationProfile": {
+    "frequentPlaces": [
+      { "placeLocation": "geo:28.6139,77.2090", "label": "HOME", "name": "Home Base" },
+      { "placeLocation": "geo:28.4595,77.0266", "label": "WORK", "name": "CyberHub Office" }
+    ]
+  },
+  "semanticSegments": [
+    {
+      "startTime": "2024-06-10T09:00:00+05:30",
+      "endTime": "2024-06-10T18:00:00+05:30",
+      "visit": {
+        "topCandidate": {
+          "placeId": "place_old_office",
+          "semanticType": "WORK",
+          "placeLocation": { "latLng": "28.4595°, 77.0266°" }
+        }
+      }
+    },
+    {
+      "startTime": "2025-01-11T08:30:00+05:30",
+      "endTime": "2025-01-11T09:10:00+05:30",
+      "activity": {
+        "start": { "latLng": "28.6139°, 77.2090°" },
+        "end": { "latLng": "28.4595°, 77.0266°" },
+        "distanceMeters": 24500,
+        "topCandidate": { "type": "in passenger vehicle" }
+      }
+    },
+    {
+      "startTime": "2025-01-11T09:10:00+05:30",
+      "endTime": "2025-01-11T17:45:00+05:30",
+      "visit": {
+        "topCandidate": {
+          "placeId": "place_old_office",
+          "semanticType": "WORK",
+          "placeLocation": { "latLng": "28.4595°, 77.0266°" }
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-14T04:30:00+05:30",
+      "endTime": "2025-02-14T07:15:00+05:30",
+      "activity": {
+        "start": { "latLng": "28.5562°, 77.1000°" },
+        "end": { "latLng": "12.9716°, 77.5946°" },
+        "topCandidate": { "type": "flying" }
+      }
+    },
+    {
+      "startTime": "2025-02-14T08:00:00+05:30",
+      "endTime": "2025-02-18T11:00:00+05:30",
+      "visit": {
+        "topCandidate": {
+          "placeId": "place_blr_hotel",
+          "placeName": "Indiranagar Loft",
+          "address": "100 Feet Road, Indiranagar, Bengaluru, Karnataka 560038, India",
+          "placeLocation": { "latLng": "12.9784°, 77.6408°" }
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-18T14:00:00+05:30",
+      "endTime": "2025-02-18T16:45:00+05:30",
+      "activity": {
+        "start": { "latLng": "13.1986°, 77.7066°" },
+        "end": { "latLng": "28.5562°, 77.1000°" },
+        "topCandidate": { "type": "flying" }
+      }
+    },
+    {
+      "startTime": "2025-02-18T17:30:00+05:30",
+      "endTime": "2025-02-19T08:00:00+05:30",
+      "visit": {
+        "topCandidate": {
+          "placeId": "place_home",
+          "semanticType": "HOME",
+          "placeLocation": { "latLng": "28.6139°, 77.2090°" }
+        }
+      }
+    },
+    {
+      "startTime": "2025-07-05T19:00:00+05:30",
+      "endTime": "2025-07-05T21:30:00+05:30",
+      "visit": {
+        "topCandidate": {
+          "placeId": "place_cafe",
+          "placeName": "Blue Tokai Roasters",
+          "address": "Khan Market, New Delhi, Delhi 110003, India",
+          "placeLocation": { "latLng": "28.6001°, 77.2270°" }
+        }
+      }
+    }
+  ]
+}
