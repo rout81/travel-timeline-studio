@@ -5,28 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Travel Timeline — 9:16 Video Studio</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23090b10'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%2322d3ee' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23f472b6'/%3E%3C/svg%3E" />
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/studio.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
-          colors: {
-            studio: {
-              bg: '#090b10',
-              panel: '#10141d',
-              card: '#161b26',
-              border: '#232a3b'
-            }
-          }
-        }
-      }
-    };
-  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
     body {
@@ -525,15 +507,6 @@
     </div>
   </div>
 
-<!-- Travel Wrapped Modular Engine (100% Client-Side) -->
-<script src="js/wrapped/geo-gazetteer.js"></script>
-<script src="js/wrapped/timeline-normalizer.js"></script>
-<script src="js/wrapped/wrapped-analytics.js"></script>
-<script src="js/wrapped/wrapped-insights.js"></script>
-<script src="js/wrapped/wrapped-canvas.js"></script>
-<script src="js/wrapped/wrapped-export.js"></script>
-<script src="js/wrapped/wrapped-ui.js"></script>
-
 <script>
 /**
  * ============================================================================
@@ -716,9 +689,10 @@
       return trip.isFlight ? lerp(cp, easeInOutCubic(cp), 0.72) : lerp(cp, easeInOutCubic(cp), 0.55);
     }
     if (trip.isFlight) return lerp(p, easeInOutCubic(p), 0.65);
-    if (trip.distKm >= 60) return lerp(p, easeInOutCubic(p), 0.45);
-    // Short local trips get smooth ease-in-out so lines unfold slowly & gracefully
-    return lerp(p, easeInOutCubic(p), 0.60);
+    if (trip.distKm < 2) return lerp(p, easeInOutCubic(p), 0.12);
+    if (trip.distKm >= 60) return lerp(p, easeInOutCubic(p), 0.36);
+    // Visually rich city & regional trips draw at a steady, calm pace without a fast mid-stroke whip
+    return lerp(p, easeInOutCubic(p), 0.24);
   }
 
   function isValidLatLng(lat, lng) {
@@ -1428,6 +1402,8 @@
   const tileCache = new Map();
   const MAX_TILE_CACHE = 220;
   let corsTainted = false;
+  let needsRender = true;
+  function markDirty() { needsRender = true; }
 
   function tileUrl(z, wrappedX, ty) {
     return `https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${wrappedX}`;
@@ -1441,7 +1417,7 @@
     }
     const entry = { img: new Image(), loaded: false, error: false };
     entry.img.crossOrigin = 'anonymous';
-    entry.img.onload = () => { entry.loaded = true; };
+    entry.img.onload = () => { entry.loaded = true; markDirty(); };
     entry.img.onerror = () => { entry.error = true; };
     entry.img.src = url;
     tileCache.set(url, entry);
@@ -1598,6 +1574,8 @@
     playing: false,
     playbackSpeed: 1.0,
     baseRate: BASE_PLAYBACK_RATE,
+    introDur: INTRO_DUR,
+    finaleDur: FINALE_DUR,
     currentTime: 0,
     lastFrameMs: 0,
 
@@ -1612,7 +1590,25 @@
   };
 
   const canvas = document.getElementById('reelCanvas');
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  // Cached static canvas gradients (avoids 180+ gradient allocations per second)
+  const cachedBgGrad = ctx.createRadialGradient(
+    CANVAS_W / 2, CANVAS_H * 0.45, 80,
+    CANVAS_W / 2, CANVAS_H * 0.5, CANVAS_H * 0.75
+  );
+  cachedBgGrad.addColorStop(0, '#0f172a');
+  cachedBgGrad.addColorStop(1, '#06080f');
+
+  const cachedTopVignette = ctx.createLinearGradient(0, 0, 0, 380);
+  cachedTopVignette.addColorStop(0, 'rgba(6, 8, 15, 0.92)');
+  cachedTopVignette.addColorStop(0.6, 'rgba(6, 8, 15, 0.45)');
+  cachedTopVignette.addColorStop(1, 'rgba(6, 8, 15, 0)');
+
+  const cachedBotVignette = ctx.createLinearGradient(0, CANVAS_H - 440, 0, CANVAS_H);
+  cachedBotVignette.addColorStop(0, 'rgba(6, 8, 15, 0)');
+  cachedBotVignette.addColorStop(0.45, 'rgba(6, 8, 15, 0.6)');
+  cachedBotVignette.addColorStop(1, 'rgba(6, 8, 15, 0.95)');
 
   const ui = {
     dropZone: document.getElementById('dropZone'),
@@ -1816,7 +1812,6 @@
   }
 
   function buildSchedule() {
-    const activeDur = Math.max(6, state.targetDuration - INTRO_DUR - FINALE_DUR);
     const trips = state.trips;
     state.schedule = [];
     state.cameraTrack = null;
@@ -1834,55 +1829,67 @@
       state.histogramBins[bin].color = t.color || '#22d3ee';
     }
 
-    if (!trips.length) return;
+    if (!trips.length) {
+      state.baseRate = BASE_PLAYBACK_RATE;
+      state.introDur = INTRO_DUR;
+      state.finaleDur = FINALE_DUR;
+      return;
+    }
 
-    // Adapt base playback pace smoothly for denser trip counts so short local lines
-    // draw calmly instead of zipping by, while flights keep a steady liftoff + cruise pace.
-    const groundCount = trips.length - state.totalFlights;
-    state.baseRate = groundCount > 16
-      ? clamp(BASE_PLAYBACK_RATE - ((groundCount - 16) / 95) * 0.37, 0.38, BASE_PLAYBACK_RATE)
-      : BASE_PLAYBACK_RATE;
-
-    // Relative pacing: shorter distances get MORE relative time so local lines draw noticeably slower,
-    // while longer road trips and flights keep their crisp cinematic pace.
-    const groundWeights = trips.map(t => {
-      if (t.isFlight) return 0;
-      const detailBonus = t.pts.length > 6 ? 0.22 : 0;
-      if (t.distKm < 5) return 2.20 + detailBonus;
-      if (t.distKm < 20) return 1.75 + detailBonus;
-      if (t.distKm < 60) return 1.25 + detailBonus;
-      return 0.95 + detailBonus;
+    // Distance-relative desired wall-clock duration per trip at 1.00x:
+    // - Ultra-short hops (< 2 km) draw fast (~0.24-0.44s) so tiny errands don't drag out.
+    // - Visually rewarding routes (2-60 km, peaking ~6-40 km) draw slowly & smoothly (~1.0-1.7s).
+    // - Long ground legs (>= 90 km) draw briskly (~0.85-1.0s), and flights get liftoff + cruise (~2.9-3.7s).
+    const desiredWall = trips.map(t => {
+      const d = t.distKm;
+      if (t.isFlight) return clamp(2.85 + 0.45 * Math.log10(1 + d / 300), 2.85, 3.7);
+      if (d < 2) return 0.24 + (d / 2) * 0.20;
+      const detailBonus = t.pts.length > 12 ? 0.22 : (t.pts.length > 6 ? 0.14 : 0);
+      if (d < 6) {
+        const f = (d - 2) / 4;
+        return lerp(0.44, 1.32, easeInOutCubic(f)) + detailBonus * f;
+      }
+      if (d < 40) {
+        return 1.32 + 0.18 * Math.sin(Math.PI * (d - 6) / 34) + detailBonus;
+      }
+      if (d < 100) {
+        return lerp(1.32, 0.96, (d - 40) / 60) + detailBonus * 0.65;
+      }
+      return clamp(0.96 - (d - 100) / 1400, 0.84, 0.96) + detailBonus * 0.45;
     });
-    const flightWeights = trips.map(t => t.isFlight ? (0.90 + 0.30 * Math.log10(1 + t.distKm / 300)) : 0);
-    const totalGroundW = groundWeights.reduce((a, b) => a + b, 0);
-    const totalFlightW = flightWeights.reduce((a, b) => a + b, 0);
-    const flightCount = state.totalFlights;
 
-    // Give each flight enough wall-clock time for a smooth liftoff (~2.1s) + cruise (~2.1s)
-    // while capping total flight share so local/short trips keep >= 62% of the timeline.
-    const targetFlightSecEach = clamp(4.1 * state.baseRate, 1.55, 3.1);
-    const maxTotalFlightSec = activeDur * 0.38;
-    const desiredFlightSec = flightCount > 0 ? Math.min(flightCount * targetFlightSecEach, maxTotalFlightSec) : 0;
-    const actualFlightSec = totalGroundW > 0 ? desiredFlightSec : activeDur;
-    const totalGroundSec = totalGroundW > 0 ? (activeDur - actualFlightSec) : 0;
+    const desiredActiveWall = desiredWall.reduce((a, b) => a + b, 0);
+    const INTRO_WALL = 1.8;
+    const FINALE_WALL = 4.2;
+    const baseWallSec = state.targetDuration / BASE_PLAYBACK_RATE;
+    const maxWallSec = state.targetDuration * 5.2;
+    const totalWallSec = clamp(Math.max(baseWallSec, desiredActiveWall + INTRO_WALL + FINALE_WALL), baseWallSec, maxWallSec);
 
-    let cursor = INTRO_DUR;
+    state.baseRate = clamp(state.targetDuration / totalWallSec, 0.18, BASE_PLAYBACK_RATE);
+    state.introDur = clamp(INTRO_WALL * state.baseRate, 0.4, INTRO_DUR);
+    state.finaleDur = clamp(FINALE_WALL * state.baseRate, 0.9, FINALE_DUR);
+
+    const activeDur = Math.max(4, state.targetDuration - state.introDur - state.finaleDur);
+    let cursor = state.introDur;
     let cumKm = 0;
 
     for (let i = 0; i < trips.length; i++) {
-      const dur = trips[i].isFlight
-        ? (totalFlightW > 0 ? (flightWeights[i] / totalFlightW) * actualFlightSec : 0)
-        : (totalGroundW > 0 ? (groundWeights[i] / totalGroundW) * totalGroundSec : 0);
+      const dur = (desiredWall[i] / Math.max(0.01, desiredActiveWall)) * activeDur;
       const startSec = cursor;
       const endSec = cursor + dur;
-      // Precompute zoom-0 world bounding box for fast viewport culling
+      // Precompute zoom-0 Mercator coordinates (Float64Array) + bounding box once for fast zero-trig projection
       const pts = trips[i].pts;
+      const worldPts = new Float64Array(pts.length * 2);
       const w0 = latLngToWorld(pts[0][0], pts[0][1], 0);
+      worldPts[0] = w0.x;
+      worldPts[1] = w0.y;
       let minX = w0.x, maxX = w0.x, minY = w0.y, maxY = w0.y, prevX = w0.x;
       for (let pIdx = 1; pIdx < pts.length; pIdx++) {
         const pw = latLngToWorld(pts[pIdx][0], pts[pIdx][1], 0);
         const ux = unwrapWorldX(pw.x, prevX);
         prevX = ux;
+        worldPts[pIdx * 2] = ux;
+        worldPts[pIdx * 2 + 1] = pw.y;
         if (ux < minX) minX = ux;
         if (ux > maxX) maxX = ux;
         if (pw.y < minY) minY = pw.y;
@@ -1895,7 +1902,8 @@
         liftoffFrac: 0,
         cumKmBefore: cumKm,
         cumKmAfter: cumKm + trips[i].distKm,
-        bounds0: { minX, maxX, minY, maxY }
+        bounds0: { minX, maxX, minY, maxY },
+        worldPts
       });
       cumKm += trips[i].distKm;
       cursor = endSec;
@@ -2011,6 +2019,7 @@
       btn.addEventListener('click', () => {
         if (Number.isFinite(ch.startTimeSec)) {
           state.currentTime = ch.startTimeSec;
+          markDirty();
           scrollToMapOnMobile();
         }
       });
@@ -2129,6 +2138,7 @@
     state.chapters = buildChapters(state.trips);
     buildSchedule();
     state.currentTime = 0;
+    markDirty();
     updateDurationReadout();
   }
 
@@ -2184,6 +2194,7 @@
   function stepTime(deltaSec) {
     if (!state.hasData) return;
     state.currentTime = clamp(state.currentTime + deltaSec * effectivePlaybackRate(), 0, state.targetDuration);
+    markDirty();
   }
 
   function jumpToChapter(delta) {
@@ -2198,6 +2209,7 @@
     if (delta < 0) {
       if (curIdx <= 0) {
         state.currentTime = 0;
+        markDirty();
         return;
       }
       const curCh = state.chapters[curIdx];
@@ -2208,6 +2220,7 @@
     const target = state.chapters[targetIdx];
     if (target && Number.isFinite(target.startTimeSec)) {
       state.currentTime = target.startTimeSec;
+      markDirty();
     }
   }
 
@@ -2433,6 +2446,7 @@
     state.totalFlights = 0;
     state.playing = false;
     state.currentTime = 0;
+    markDirty();
     ui.fileInputs.forEach(input => { input.value = ''; });
     clearError();
     syncPlayButton();
@@ -2449,10 +2463,12 @@
     }
 
     const fps = 60;
-    const duration = Math.max(INTRO_DUR + FINALE_DUR + 1, state.targetDuration);
+    const introDur = state.introDur || INTRO_DUR;
+    const finaleDur = state.finaleDur || FINALE_DUR;
+    const duration = Math.max(introDur + finaleDur + 1, state.targetDuration);
     const dt = 1 / fps;
     const N = Math.round(duration * fps) + 1;
-    const finaleStart = duration - FINALE_DUR;
+    const finaleStart = duration - finaleDur;
 
     const rawX = new Float64Array(N);
     const rawY = new Float64Array(N);
@@ -2540,8 +2556,8 @@
     for (let i = 0; i < N; i++) {
       const t = i * dt;
 
-      if (t < INTRO_DUR) {
-        const e = easeInOutCubic(clamp(t / INTRO_DUR, 0, 1));
+      if (t < introDur) {
+        const e = easeInOutCubic(clamp(t / introDur, 0, 1));
         const ux = unwrapWorldX(firstTargetW.x, lastX);
         rawX[i] = ux;
         rawY[i] = firstTargetW.y;
@@ -2557,7 +2573,7 @@
         const finaleElapsed = t - finaleStart;
         const maxOutTimeline = 2.25 / (state.baseRate || BASE_PLAYBACK_RATE);
         const dZ = Math.max(0, lastActiveZ - state.overviewCam.zoom);
-        const finaleZoomDur = clamp(dZ / Math.max(1.2, maxOutTimeline), 1.6, Math.max(1.6, FINALE_DUR - 0.4));
+        const finaleZoomDur = clamp(dZ / Math.max(1.2, maxOutTimeline), 0.6, Math.max(0.6, finaleDur * 0.85));
         const linP = clamp(finaleElapsed / finaleZoomDur, 0, 1);
         const curZ = lerp(lastActiveZ, state.overviewCam.zoom, linP);
         // Scale-invariant horizontal pan locked to the exact rate-limited zoom curve
@@ -2631,8 +2647,8 @@
         const chX = unwrapWorldX(ch.worldCam.x, tripFocusX);
         tx = lerp(chX, tripFocusX, 0.76);
         ty = lerp(ch.worldCam.y, tripFocusY, 0.76);
-        const chDur = Math.max(0.5, (ch.endTimeSec || finaleStart) - (ch.startTimeSec || INTRO_DUR));
-        const chFrac = clamp((t - (ch.startTimeSec || INTRO_DUR)) / chDur, 0, 1);
+        const chDur = Math.max(0.25, (ch.endTimeSec || finaleStart) - (ch.startTimeSec || introDur));
+        const chFrac = clamp((t - (ch.startTimeSec || introDur)) / chDur, 0, 1);
         tz = meta.targetZ + chFrac * 0.04;
       }
 
@@ -2646,13 +2662,15 @@
       lastActiveZ = tz;
     }
 
-    // 1. Tight Gaussian smooth of Mercator position (won't bleed flight pans backwards into short trips)
-    const smX = gaussianSmooth(rawX, 0.22 * fps);
-    const smY = gaussianSmooth(rawY, 0.22 * fps);
+    // 1. Tight wall-clock calibrated Gaussian smooth of Mercator position (won't bleed flight pans into short trips)
+    const rate = state.baseRate || BASE_PLAYBACK_RATE;
+    const posSigmaSec = clamp(0.18 * rate, 0.04, 0.22);
+    const smX = gaussianSmooth(rawX, posSigmaSec * fps);
+    const smY = gaussianSmooth(rawY, posSigmaSec * fps);
 
-    // 2. Scale-aware pan velocity cap (protects against horizontal whipping without premature zoom-out)
+    // 2. Scale-aware wall-clock pan velocity cap
     const zWithPan = new Float64Array(N);
-    const MAX_SCREEN_PX_SEC = 1350;
+    const MAX_SCREEN_PX_TIMELINE_SEC = 1350 / rate;
     const MIN_PAN_ZOOM = 5.0;
     const finaleIdx = clamp(Math.round(finaleStart * fps), 1, N - 1);
     for (let i = 0; i < N; i++) {
@@ -2662,20 +2680,20 @@
       const vy = (smY[i1] - smY[i0]) / (Math.max(1, i1 - i0) * dt);
       const vGeo = Math.hypot(vx, vy);
       const zFloor = i >= finaleIdx ? Math.min(MIN_PAN_ZOOM, state.overviewCam.zoom) : MIN_PAN_ZOOM;
-      const panCap = vGeo > 1e-4 ? Math.max(zFloor, Math.log2(MAX_SCREEN_PX_SEC / vGeo)) : 14;
+      const panCap = vGeo > 1e-4 ? Math.max(zFloor, Math.log2(MAX_SCREEN_PX_TIMELINE_SEC / vGeo)) : 14;
       zWithPan[i] = Math.min(rawZ[i], panCap);
     }
 
     // 3. Strictly forward-only asymmetric slew-rate limiter calibrated in wall-clock speed at 1.00x:
     //    - Zoom-IN  <= 1.55 wall-clock lvl/s (calm, unhurried glide into every destination)
     //    - Zoom-OUT <= 2.35 wall-clock lvl/s (smooth liftoff ONLY after short trips finish, reaching cruise before flight launch)
-    const rate = state.baseRate || BASE_PLAYBACK_RATE;
     const maxInTimeline = 1.55 / rate;
     const maxOutTimeline = 2.35 / rate;
     const zLimited = limitZoomRatesForward(zWithPan, dt, maxInTimeline, maxOutTimeline);
 
-    // 4. Light Gaussian polish (0.14s) softens transitions into C-infinity curves without bleeding early
-    const smZ = gaussianSmooth(zLimited, 0.14 * fps);
+    // 4. Light wall-clock Gaussian polish softens transitions into C-infinity curves without bleeding early
+    const polishSigmaSec = clamp(0.12 * rate, 0.03, 0.14);
+    const smZ = gaussianSmooth(zLimited, polishSigmaSec * fps);
 
     state.cameraTrack = { fps, duration, x: smX, y: smY, z: smZ };
   }
@@ -2705,14 +2723,8 @@
   }
 
   function drawVectorMap(cam) {
-    // Subtle dark ocean/canvas gradient
-    const bgGrad = ctx.createRadialGradient(
-      CANVAS_W / 2, CANVAS_H * 0.45, 80,
-      CANVAS_W / 2, CANVAS_H * 0.5, CANVAS_H * 0.75
-    );
-    bgGrad.addColorStop(0, '#0f172a');
-    bgGrad.addColorStop(1, '#06080f');
-    ctx.fillStyle = bgGrad;
+    // Cached dark ocean/canvas gradient
+    ctx.fillStyle = cachedBgGrad;
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
     // Subtle lat/lng graticule grid
@@ -2874,19 +2886,11 @@
     // Lightweight popular + user-visited JSON location labels (zero remote label tile overhead)
     drawMapLabels(cam, t, isSatActive);
 
-    // Top & bottom atmospheric vignettes for crisp HUD readability
-    const topVignette = ctx.createLinearGradient(0, 0, 0, 380);
-    topVignette.addColorStop(0, 'rgba(6, 8, 15, 0.92)');
-    topVignette.addColorStop(0.6, 'rgba(6, 8, 15, 0.45)');
-    topVignette.addColorStop(1, 'rgba(6, 8, 15, 0)');
-    ctx.fillStyle = topVignette;
+    // Top & bottom atmospheric vignettes for crisp HUD readability (cached gradients)
+    ctx.fillStyle = cachedTopVignette;
     ctx.fillRect(0, 0, CANVAS_W, 380);
 
-    const botVignette = ctx.createLinearGradient(0, CANVAS_H - 440, 0, CANVAS_H);
-    botVignette.addColorStop(0, 'rgba(6, 8, 15, 0)');
-    botVignette.addColorStop(0.45, 'rgba(6, 8, 15, 0.6)');
-    botVignette.addColorStop(1, 'rgba(6, 8, 15, 0.95)');
-    ctx.fillStyle = botVignette;
+    ctx.fillStyle = cachedBotVignette;
     ctx.fillRect(0, CANVAS_H - 440, CANVAS_W, 440);
   }
 
@@ -2953,35 +2957,59 @@
     ctx.restore();
   }
 
-  function drawGroundRoute(pts, cam, progress, color, isActive) {
-    const projected = pts.map(p => projectToCanvas(p[0], p[1], cam));
-    if (projected.length < 2) return projected[0] || { x: CANVAS_W / 2, y: CANVAS_H / 2 };
+  function drawGroundRoute(pts, cam, progress, color, isActive, worldPts, camW0, scale) {
+    const count = worldPts ? (worldPts.length >> 1) : pts.length;
+    if (count < 2) {
+      const p0 = projectToCanvas(pts[0][0], pts[0][1], cam);
+      return p0 || { x: CANVAS_W / 2, y: CANVAS_H / 2 };
+    }
+
+    const halfW = CANVAS_W * 0.5;
+    const halfH = CANVAS_H * 0.5;
+    const wScale = scale || Math.pow(2, cam.zoom);
+    const cW = camW0 || latLngToWorld(cam.lat, cam.lng, 0);
+    const xs = new Float64Array(count);
+    const ys = new Float64Array(count);
+
+    if (worldPts) {
+      const firstShift = unwrapWorldX(worldPts[0], cW.x) - worldPts[0];
+      for (let i = 0; i < count; i++) {
+        xs[i] = halfW + (worldPts[i * 2] + firstShift - cW.x) * wScale;
+        ys[i] = halfH + (worldPts[i * 2 + 1] - cW.y) * wScale;
+      }
+    } else {
+      for (let i = 0; i < count; i++) {
+        const p = projectToCanvas(pts[i][0], pts[i][1], cam);
+        xs[i] = p.x;
+        ys[i] = p.y;
+      }
+    }
 
     // Compute cumulative pixel lengths
-    const segLens = [0];
+    const segLens = new Float64Array(count);
     let totalLen = 0;
-    for (let i = 1; i < projected.length; i++) {
-      totalLen += Math.hypot(projected[i].x - projected[i - 1].x, projected[i].y - projected[i - 1].y);
-      segLens.push(totalLen);
+    for (let i = 1; i < count; i++) {
+      totalLen += Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+      segLens[i] = totalLen;
     }
     const targetLen = totalLen * clamp(progress, 0, 1);
 
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(projected[0].x, projected[0].y);
-    let head = projected[0];
+    ctx.moveTo(xs[0], ys[0]);
+    let headX = xs[0], headY = ys[0];
 
-    for (let i = 1; i < projected.length; i++) {
+    for (let i = 1; i < count; i++) {
       if (segLens[i] <= targetLen) {
-        ctx.lineTo(projected[i].x, projected[i].y);
-        head = projected[i];
+        ctx.lineTo(xs[i], ys[i]);
+        headX = xs[i];
+        headY = ys[i];
       } else {
         const segLen = Math.max(0.0001, segLens[i] - segLens[i - 1]);
         const frac = (targetLen - segLens[i - 1]) / segLen;
-        const hx = lerp(projected[i - 1].x, projected[i].x, frac);
-        const hy = lerp(projected[i - 1].y, projected[i].y, frac);
-        ctx.lineTo(hx, hy);
-        head = { x: hx, y: hy };
+        headX = lerp(xs[i - 1], xs[i], frac);
+        headY = lerp(ys[i - 1], ys[i], frac);
+        ctx.lineTo(headX, headY);
         break;
       }
     }
@@ -3005,12 +3033,12 @@
       ctx.shadowColor = color;
       ctx.shadowBlur = 22;
       ctx.beginPath();
-      ctx.arc(head.x, head.y, clamp(totalLen * 0.045, 6.2, 9), 0, Math.PI * 2);
+      ctx.arc(headX, headY, clamp(totalLen * 0.045, 6.2, 9), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    return head;
+    return { x: headX, y: headY };
   }
 
   function drawFloatingBadge(x, y, text, color) {
@@ -3080,7 +3108,8 @@
     }
 
     // Bottom Chapter HUD
-    if (activeChapter && t < state.targetDuration - FINALE_DUR) {
+    const finaleDur = state.finaleDur || FINALE_DUR;
+    if (activeChapter && t < state.targetDuration - finaleDur) {
       ctx.font = '900 44px Inter, sans-serif';
       ctx.fillStyle = '#ffffff';
       ctx.shadowColor = activeChapter.color;
@@ -3106,7 +3135,9 @@
     const maxH = 72;
     const maxKm = Math.max(1, ...state.histogramBins.map(b => b.km));
     const barW = width / state.histogramBins.length;
-    const prog = clamp((t - INTRO_DUR) / Math.max(1, state.targetDuration - INTRO_DUR - FINALE_DUR), 0, 1);
+    const introDur = state.introDur || INTRO_DUR;
+    const finaleDur = state.finaleDur || FINALE_DUR;
+    const prog = clamp((t - introDur) / Math.max(1, state.targetDuration - introDur - finaleDur), 0, 1);
 
     for (let i = 0; i < state.histogramBins.length; i++) {
       const bin = state.histogramBins[i];
@@ -3128,8 +3159,9 @@
   }
 
   function drawFinaleCard(t) {
-    const finaleStart = state.targetDuration - FINALE_DUR;
-    const alpha = clamp((t - finaleStart) / 0.8, 0, 1);
+    const finaleDur = state.finaleDur || FINALE_DUR;
+    const finaleStart = state.targetDuration - finaleDur;
+    const alpha = clamp((t - finaleStart) / Math.max(0.2, finaleDur * 0.25), 0, 1);
     if (alpha <= 0) return;
 
     ctx.save();
@@ -3185,13 +3217,30 @@
     let activeHead = null;
     let activeTrip = null;
 
-    // Precompute viewport bounds in zoom-0 world space to cull off-screen completed routes
+    // Precompute viewport bounds & scale in zoom-0 world space for fast culling & zero-trig batching
     const camW0 = latLngToWorld(cam.lat, cam.lng, 0);
-    const invScale = 1 / Math.pow(2, cam.zoom);
+    const scale = Math.pow(2, cam.zoom);
+    const invScale = 1 / scale;
     const padX = (CANVAS_W * 0.62) * invScale;
     const padY = (CANVAS_H * 0.62) * invScale;
     const viewMinY = camW0.y - padY;
     const viewMaxY = camW0.y + padY;
+    const halfW = CANVAS_W * 0.5;
+    const halfH = CANVAS_H * 0.5;
+
+    // Batch completed inactive ground routes by color to minimize Canvas draw calls
+    let batchColor = null;
+    function flushCompletedBatch() {
+      if (!batchColor) return;
+      ctx.strokeStyle = batchColor;
+      ctx.lineWidth = cam.zoom >= 10.5 ? 3.8 : 3.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.globalAlpha = 0.76;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      batchColor = null;
+    }
 
     // Draw all completed & currently active routes sequentially
     for (let i = 0; i < state.schedule.length; i++) {
@@ -3215,14 +3264,39 @@
       }
 
       if (item.trip.isFlight) {
+        flushCompletedBatch();
         const [p1, p2] = projectPairToCanvas(item.trip.pts[0], item.trip.pts[item.trip.pts.length - 1], cam);
         const head = drawFlightArc(p1, p2, prog, item.trip.color, isActive);
         if (isActive) { activeHead = head; activeTrip = item.trip; }
+      } else if (!isActive && item.worldPts && item.worldPts.length >= 4) {
+        // Ultra-fast color-batched polyline with subpixel vertex decimation (< 1.5px skipped)
+        if (batchColor !== item.trip.color) {
+          flushCompletedBatch();
+          batchColor = item.trip.color;
+          ctx.beginPath();
+        }
+        const wp = item.worldPts;
+        const count = wp.length >> 1;
+        const shiftX = unwrapWorldX(wp[0], camW0.x) - wp[0];
+        let lx = halfW + (wp[0] + shiftX - camW0.x) * scale;
+        let ly = halfH + (wp[1] - camW0.y) * scale;
+        ctx.moveTo(lx, ly);
+        for (let k = 1; k < count; k++) {
+          const px = halfW + (wp[k * 2] + shiftX - camW0.x) * scale;
+          const py = halfH + (wp[k * 2 + 1] - camW0.y) * scale;
+          if (k === count - 1 || Math.abs(px - lx) + Math.abs(py - ly) >= 1.8) {
+            ctx.lineTo(px, py);
+            lx = px;
+            ly = py;
+          }
+        }
       } else {
-        const head = drawGroundRoute(item.trip.pts, cam, prog, item.trip.color, isActive);
+        flushCompletedBatch();
+        const head = drawGroundRoute(item.trip.pts, cam, prog, item.trip.color, isActive, item.worldPts, camW0, scale);
         if (isActive) { activeHead = head; activeTrip = item.trip; }
       }
     }
+    flushCompletedBatch();
 
     if (activeHead && activeTrip && activeTrip.distKm >= 1) {
       drawFloatingBadge(activeHead.x, activeHead.y, `+${Math.round(activeTrip.distKm).toLocaleString()} km`, activeTrip.color);
@@ -3367,15 +3441,54 @@
     }
   });
 
-  function launchTravelWrapped() {
-    if (!state.hasData || !window.TravelWrappedApp) return;
+  // Lazy loader for Travel Wrapped UI/Canvas/Export scripts (~207 KB kept off initial page load)
+  let wrappedLoadPromise = null;
+  function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[src="${src}"]`);
+      if (existing) { resolve(); return; }
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error(`Failed to load ${src}`));
+      document.body.appendChild(s);
+    });
+  }
+
+  function loadWrappedApp() {
+    if (window.TravelWrappedApp) return Promise.resolve(window.TravelWrappedApp);
+    if (wrappedLoadPromise) return wrappedLoadPromise;
+    wrappedLoadPromise = loadScriptOnce('js/wrapped/geo-gazetteer.js')
+      .then(() => loadScriptOnce('js/wrapped/wrapped-canvas.js'))
+      .then(() => loadScriptOnce('js/wrapped/wrapped-export.js'))
+      .then(() => loadScriptOnce('js/wrapped/wrapped-ui.js'))
+      .then(() => window.TravelWrappedApp)
+      .catch(err => {
+        wrappedLoadPromise = null;
+        throw err;
+      });
+    return wrappedLoadPromise;
+  }
+
+  async function launchTravelWrapped() {
+    if (!state.hasData || !state.rawJson) return;
     if (state.playing) {
       state.playing = false;
       syncPlayButton();
     }
-    window.TravelWrappedApp.setSelectedYear(state.selectedYear);
-    window.TravelWrappedApp.setCustomHandle(state.customHandle);
-    window.TravelWrappedApp.open();
+    try {
+      const app = await loadWrappedApp();
+      app.setTimelineData(state.rawJson, {
+        selectedYear: state.selectedYear,
+        glitchFilter: state.glitchFilter,
+        availableYears: state.availableYears,
+        customHandle: state.customHandle,
+        onToast: showToast
+      });
+      await app.open();
+    } catch (err) {
+      showToast(err?.message || 'Unable to load Travel Wrapped', 'error');
+    }
   }
   on(ui.btnOpenWrappedSidebar, 'click', launchTravelWrapped);
   on(ui.btnOpenWrappedStage, 'click', launchTravelWrapped);
@@ -3409,6 +3522,7 @@
     state.targetDuration = parseInt(e.target.value, 10) || 35;
     buildSchedule();
     state.currentTime = 0;
+    markDirty();
     updateDurationReadout();
   });
 
@@ -3417,10 +3531,12 @@
     corsTainted = false;
     syncMapModeButtons();
     preloadTrackTiles();
+    markDirty();
   });
   on(ui.btnModeVec, 'click', () => {
     state.mapMode = 'vector';
     syncMapModeButtons();
+    markDirty();
   });
 
   on(ui.toggleGlitch, 'change', e => {
@@ -3431,6 +3547,7 @@
 
   on(ui.handleInput, 'input', e => {
     state.customHandle = e.target.value.trim();
+    markDirty();
     if (window.TravelWrappedApp) window.TravelWrappedApp.setCustomHandle(state.customHandle);
   });
 
@@ -3440,6 +3557,7 @@
     if (!state.hasData) return;
     state.currentTime = 0;
     state.playing = true;
+    markDirty();
     syncPlayButton();
   });
 
@@ -3447,6 +3565,7 @@
     if (!state.hasData) return;
     const pct = parseFloat(e.target.value) / 1000;
     state.currentTime = clamp(pct * state.targetDuration, 0, state.targetDuration);
+    markDirty();
   });
 
   on(ui.btnPrevChapter, 'click', () => jumpToChapter(-1));
@@ -3503,15 +3622,17 @@
   });
 
   // --------------------------------------------------------------------------
-  // 16. MAIN ANIMATION LOOP
+  // 16. MAIN ANIMATION LOOP (DEMAND-DRIVEN — ZERO IDLE 60FPS CPU/GPU BURN)
   // --------------------------------------------------------------------------
   function tick(now) {
     if (!state.lastFrameMs) state.lastFrameMs = now;
     const dt = Math.min(0.1, (now - state.lastFrameMs) / 1000);
     state.lastFrameMs = now;
 
+    let shouldRender = needsRender;
     if (state.hasData && state.playing) {
       state.currentTime += dt * effectivePlaybackRate();
+      shouldRender = true;
       if (state.currentTime >= state.targetDuration) {
         state.currentTime = state.targetDuration;
         if (state.isRecording && state.mediaRecorder && state.mediaRecorder.state === 'recording') {
@@ -3522,9 +3643,14 @@
       }
     }
 
-    renderFrame(state.currentTime);
+    const wrappedModal = document.getElementById('travelWrappedModal');
+    const wrappedOpen = !!(wrappedModal && !wrappedModal.classList.contains('hidden'));
+    if (shouldRender && !wrappedOpen) {
+      renderFrame(state.currentTime);
+      needsRender = false;
+    }
 
-    if (state.hasData) {
+    if (state.hasData && shouldRender) {
       const pct = clamp(state.currentTime / state.targetDuration, 0, 1);
       ui.scrubber.value = Math.round(pct * 1000);
       ui.timeCurrent.textContent = formatTimecode(state.currentTime / effectivePlaybackRate());
@@ -3535,7 +3661,7 @@
         ui.exportBar.style.width = `${pctInt}%`;
         const estSec = Math.max(1, Math.round(state.targetDuration / effectivePlaybackRate()));
         const activeCh = state.chapters.find(c => state.currentTime >= c.startTimeSec && state.currentTime <= c.endTimeSec);
-        const chLabel = state.currentTime < INTRO_DUR
+        const chLabel = state.currentTime < (state.introDur || INTRO_DUR)
           ? 'Intro'
           : (activeCh ? activeCh.title : 'Finale');
         ui.exportStatusText.textContent = `Exporting ~${estSec}s @ ${state.playbackSpeed.toFixed(2)}x • ${chLabel}`;
@@ -3551,6 +3677,7 @@
     syncPlayButton();
     syncMapModeButtons();
     syncGatedUI();
+    markDirty();
     requestAnimationFrame(tick);
   };
 })();

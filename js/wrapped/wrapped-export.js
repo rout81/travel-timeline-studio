@@ -29,7 +29,7 @@
       const offscreen = document.createElement('canvas');
       offscreen.width = WrappedCanvas.WIDTH;
       offscreen.height = WrappedCanvas.HEIGHT;
-      const ctx = offscreen.getContext('2d');
+      const ctx = offscreen.getContext('2d', { alpha: false });
       WrappedCanvas.renderSlide(ctx, report, slideIndex, 1.0, options);
       offscreen.toBlob(blob => {
         if (blob) resolve(blob);
@@ -104,7 +104,7 @@
     const recCanvas = document.createElement('canvas');
     recCanvas.width = WrappedCanvas.WIDTH;
     recCanvas.height = WrappedCanvas.HEIGHT;
-    const ctx = recCanvas.getContext('2d');
+    const ctx = recCanvas.getContext('2d', { alpha: false });
 
     const totalDur = WrappedCanvas.getTotalVideoDuration();
     let cancelled = false;

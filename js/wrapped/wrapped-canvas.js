@@ -156,6 +156,50 @@
     return pw;
   }
 
+  const routeWorldCache = new WeakMap();
+  const vignetteCache = new WeakMap();
+
+  function getCachedVignettes(ctx) {
+    let v = vignetteCache.get(ctx);
+    if (!v) {
+      const topV = ctx.createLinearGradient(0, 0, 0, 260);
+      topV.addColorStop(0, 'rgba(5, 8, 16, 0.52)');
+      topV.addColorStop(1, 'rgba(5, 8, 16, 0)');
+      const botV = ctx.createLinearGradient(0, H - 260, 0, H);
+      botV.addColorStop(0, 'rgba(5, 8, 16, 0)');
+      botV.addColorStop(1, 'rgba(5, 8, 16, 0.65)');
+      v = { topV, botV };
+      vignetteCache.set(ctx, v);
+    }
+    return v;
+  }
+
+  function getCachedWorldRoutes(routes) {
+    if (!routes || !routes.length) return null;
+    const cached = routeWorldCache.get(routes);
+    if (cached) return cached;
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const worldRoutes = [];
+    for (let r = 0; r < routes.length; r++) {
+      const pts = routes[r].pts;
+      if (!pts || pts.length < 2) continue;
+      const wPts = [];
+      for (let i = 0; i < pts.length; i++) {
+        const wp = latLngToWorld(pts[i][0], pts[i][1], 0);
+        if (wp.x < minX) minX = wp.x;
+        if (wp.x > maxX) maxX = wp.x;
+        if (wp.y < minY) minY = wp.y;
+        if (wp.y > maxY) maxY = wp.y;
+        wPts.push(wp);
+      }
+      worldRoutes.push({ isFlight: routes[r].isFlight, wPts });
+    }
+    const result = { worldRoutes, minX, maxX, minY, maxY };
+    routeWorldCache.set(routes, result);
+    return result;
+  }
+
   function drawGradientBackdrop(ctx, colors, p, orbColor = 'rgba(255,255,255,0.14)') {
     const grad = ctx.createLinearGradient(0, 0, W * 0.45, H);
     grad.addColorStop(0, colors[0]);
@@ -179,16 +223,11 @@
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, W, H);
 
-    // Crisp subtle top/bottom dark vignette for editorial legibility
-    const topV = ctx.createLinearGradient(0, 0, 0, 260);
-    topV.addColorStop(0, 'rgba(5, 8, 16, 0.52)');
-    topV.addColorStop(1, 'rgba(5, 8, 16, 0)');
+    // Crisp subtle top/bottom dark vignette for editorial legibility (cached per context)
+    const { topV, botV } = getCachedVignettes(ctx);
     ctx.fillStyle = topV;
     ctx.fillRect(0, 0, W, 260);
 
-    const botV = ctx.createLinearGradient(0, H - 260, 0, H);
-    botV.addColorStop(0, 'rgba(5, 8, 16, 0)');
-    botV.addColorStop(1, 'rgba(5, 8, 16, 0.65)');
     ctx.fillStyle = botV;
     ctx.fillRect(0, H - 260, W, 260);
     ctx.restore();
@@ -261,28 +300,13 @@
       return;
     }
 
-    // Compute Mercator bounding box across routes
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    const worldRoutes = [];
-    for (let r = 0; r < routes.length; r++) {
-      const pts = routes[r].pts;
-      if (!pts || pts.length < 2) continue;
-      const wPts = [];
-      for (let i = 0; i < pts.length; i++) {
-        const wp = latLngToWorld(pts[i][0], pts[i][1], 0);
-        if (wp.x < minX) minX = wp.x;
-        if (wp.x > maxX) maxX = wp.x;
-        if (wp.y < minY) minY = wp.y;
-        if (wp.y > maxY) maxY = wp.y;
-        wPts.push(wp);
-      }
-      worldRoutes.push({ isFlight: routes[r].isFlight, wPts });
-    }
-
-    if (!worldRoutes.length) {
+    // Use cached Mercator world coordinates + bounding box (zero per-frame trig)
+    const cached = getCachedWorldRoutes(routes);
+    if (!cached || !cached.worldRoutes.length) {
       ctx.restore();
       return;
     }
+    const { worldRoutes, minX, maxX, minY, maxY } = cached;
 
     const spanX = Math.max(maxX - minX, 0.004);
     const spanY = Math.max(maxY - minY, 0.004);

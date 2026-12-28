@@ -82,8 +82,32 @@
     });
   }
 
-  function runOnMainThread(type, payload) {
+  let fallbackScriptsPromise = null;
+  function loadFallbackScript(src) {
     return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)) { resolve(); return; }
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error(`Failed to load ${src}`));
+      document.body.appendChild(s);
+    });
+  }
+
+  function ensureMainThreadEngines() {
+    if (root.TravelWrappedNormalizer && root.TravelWrappedAnalytics && root.TravelWrappedInsights) {
+      return Promise.resolve();
+    }
+    if (!fallbackScriptsPromise) {
+      fallbackScriptsPromise = loadFallbackScript('js/wrapped/timeline-normalizer.js')
+        .then(() => loadFallbackScript('js/wrapped/wrapped-analytics.js'))
+        .then(() => loadFallbackScript('js/wrapped/wrapped-insights.js'));
+    }
+    return fallbackScriptsPromise;
+  }
+
+  function runOnMainThread(type, payload) {
+    return ensureMainThreadEngines().then(() => new Promise((resolve, reject) => {
       setTimeout(() => {
         try {
           if (type === 'PARSE_AND_ANALYZE') {
@@ -104,7 +128,7 @@
           reject(err);
         }
       }, 15);
-    });
+    }));
   }
 
   async function computeReport(forceReparse) {
@@ -291,7 +315,7 @@
       modal,
       segFills,
       canvas,
-      ctx: canvas.getContext('2d'),
+      ctx: canvas.getContext('2d', { alpha: false }),
       stageBox: modal.querySelector('#twStageBox'),
       yearSelect: modal.querySelector('#twYearSelect'),
       btnMonthly: modal.querySelector('#twBtnMonthly'),
@@ -687,16 +711,24 @@
   }
 
   function setTimelineData(rawJson, opts = {}) {
-    appState.rawJson = rawJson;
-    appState.normalizedFallback = null;
-    appState.report = null;
-    if (opts.selectedYear) appState.selectedYear = String(opts.selectedYear);
-    if (typeof opts.glitchFilter === 'boolean') appState.glitchFilter = opts.glitchFilter;
+    const isSameJson = appState.rawJson === rawJson;
+    if (!isSameJson) {
+      appState.rawJson = rawJson;
+      appState.normalizedFallback = null;
+      appState.report = null;
+    }
+    if (opts.selectedYear && String(opts.selectedYear) !== appState.selectedYear) {
+      appState.selectedYear = String(opts.selectedYear);
+      appState.report = null;
+    }
+    if (typeof opts.glitchFilter === 'boolean' && opts.glitchFilter !== appState.glitchFilter) {
+      appState.glitchFilter = opts.glitchFilter;
+      appState.normalizedFallback = null;
+      appState.report = null;
+    }
     if (Array.isArray(opts.availableYears)) appState.availableYears = opts.availableYears.slice();
     if (typeof opts.customHandle === 'string') appState.customHandle = opts.customHandle;
     if (typeof opts.onToast === 'function') appState.onToast = opts.onToast;
-    // Warm up the worker in the background so opening Travel Wrapped is instant
-    computeReport(true).catch(() => {});
   }
 
   function setSelectedYear(year) {

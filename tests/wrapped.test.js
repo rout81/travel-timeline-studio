@@ -207,12 +207,14 @@ test('Renders all 10 WrappedCanvas slides and continuous video frames without er
   }
 });
 
-test('Existing index.html scripts parse cleanly with Travel Wrapped integrated', () => {
+test('Existing index.html scripts parse cleanly with static CSS and lazy Travel Wrapped integration', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.ok(scripts.length >= 2);
+  assert.ok(scripts.length >= 1);
   scripts.forEach(m => new Function(m[1]));
-  assert.ok(html.includes('js/wrapped/wrapped-ui.js'));
+  assert.ok(!html.includes('cdn.tailwindcss.com'), 'Tailwind CDN runtime should be replaced with precompiled css/studio.css');
+  assert.ok(html.includes('css/studio.css'));
+  assert.ok(html.includes('loadWrappedApp'));
   assert.ok(html.includes('btnOpenWrappedSidebar'));
   assert.ok(html.includes('btnOpenWrappedStage'));
 });
